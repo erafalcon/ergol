@@ -1,5 +1,6 @@
 // Briques d'interface : texte sûr, nombres animés, feuilles, pavé numérique, avis.
 import { ressort, NET, RAIDE, calme, retour, chaque } from './fx.js';
+import { morpher } from './morphe.js';
 export const $ = (q, r = document) => r.querySelector(q);
 export const $$ = (q, r = document) => [...r.querySelectorAll(q)];
 export const e = (s) => String(s ?? '').replace(/(\p{L})'(?=\p{L})/gu, '$1’').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -70,7 +71,7 @@ export function feuille(rendu, { titre = '', plein = false, surFermer, cl = '' }
   document.body.append(h);
   const t = $('.tole', h), v = $('.voile', h), c = $('.fcorps', h);
   let ferme = false;
-  const o = { el: c, h, maj() { const y = c.scrollTop, act = document.activeElement?.id; c.innerHTML = rendu(o); c.scrollTop = y; if (act) document.getElementById(act)?.focus({ preventScroll: true }); animer(c); return o; }, fermer(val) { if (ferme) return; ferme = true; pile.splice(pile.indexOf(o), 1); relogerAvis(); y.vers(H() + 40); const fini = () => { h.remove(); }; h.classList.add('part'); setTimeout(fini, calme() ? 0 : 340); if (retourFocus?.isConnected) retourFocus.focus?.({ preventScroll: true }); if (!o.historique) { o.historique = true; if (history.state?.f) reculer(); } surFermer?.(val); } };
+  const o = { el: c, h, maj() { const y = c.scrollTop, act = document.activeElement?.id; morpher(c, rendu(o)); c.scrollTop = y; if (act) document.getElementById(act)?.focus({ preventScroll: true }); animer(c); return o; }, fermer(val) { if (ferme) return; ferme = true; pile.splice(pile.indexOf(o), 1); relogerAvis(); y.vers(H() + 40); const fini = () => { h.remove(); }; h.classList.add('part'); setTimeout(fini, calme() ? 0 : 340); if (retourFocus?.isConnected) retourFocus.focus?.({ preventScroll: true }); if (!o.historique) { o.historique = true; if (history.state?.f) reculer(); } surFermer?.(val); } };
   const H = () => t.offsetHeight || 600;
   c.innerHTML = rendu(o);
   const y = ressort(H() + 40, (x) => { t.style.transform = `translate3d(0,${Math.max(-0, x).toFixed(1)}px,0)`; v.style.opacity = Math.max(0, 1 - x / H()); }, { k: 260, c: 30 });
@@ -121,13 +122,13 @@ const quitterLogis = (a) => { for (const x of $$('.avec-avis')) x.classList.remo
 export function oterAvis() { clearTimeout(avisT); clearTimeout(avisF); if (av) quitterLogis(av); av = null; }
 // L'écran ou la feuille qui portait l'avis s'en va : l'avis passe au suivant et finit son temps là.
 export const relogerAvis = () => { if (!av) return; const a = av; for (const x of $$('.avec-avis')) x.classList.remove('avec-avis'); a.remove(); loger(a); a.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); };
-export function avis(txt, { action, faire, erreur, long } = {}) {
-  oterAvis(); if ($('.hud:not(.part)')) { avisF = setTimeout(() => avis(txt, { action, faire, erreur, long }), 300); return; }
+export function avis(txt, { action, faire, erreur, long, ms } = {}) {
+  oterAvis(); if ($('.hud:not(.part)')) { avisF = setTimeout(() => avis(txt, { action, faire, erreur, long, ms }), 300); return; }
   const a = document.createElement('div'); a.className = `avis ${erreur ? 'err' : ''}`; a.setAttribute('role', erreur ? 'alert' : 'status');
   a.innerHTML = `${erreur ? ic('alerte', 22) : ''}<span>${e(txt)}</span>${action ? `<button type="button">${e(action)}</button>` : ''}`; av = a; loger(a);
   a.animate(calme() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translate3d(0,-10px,0)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: COURBE });
   const part = () => { if (av !== a) return; clearTimeout(avisT); a.style.pointerEvents = 'none'; a.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = () => { if (av === a) oterAvis(); }; };
-  $('button', a)?.addEventListener('click', (v) => { v.stopPropagation(); retour('touche'); part(); faire(); }); avisT = setTimeout(part, action || long ? 6000 : 3200);
+  $('button', a)?.addEventListener('click', (v) => { v.stopPropagation(); retour('touche'); part(); faire(); }); avisT = setTimeout(part, ms || (action || long ? 6000 : 3200));
 }
 /* ---------- Fondu entre deux contenus d'un même endroit : rien n'apparaît ni ne disparaît en une image ---------- */
 export function fondre(hote, html, { cl = '', dy = 10, retard = 85, sec } = {}) {

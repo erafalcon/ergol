@@ -14,6 +14,8 @@
 | Gros écart de couleur mesuré entre bleu et orange, mais teintes plus claires que la règle interne des graphiques | Effet lumineux voulu sur fond noir | Teintes plus sombres |
 | Restaurer remplace tout, après un essai en mémoire. Les données d'avant restent récupérables 14 jours | Simple et sans doublon, avec une sortie de secours | Fusion |
 | Une démo ne peut pas être restaurée dans les vraies données | Éviter un mélange | |
+| L’orange s’allume aussi sous le doigt, sur l’action principale | C’est la mise à feu : on voit ce qui est en train d’agir. Une réaction blanche sur un bouton blanc ne se voyait pas | Garder l’orange à l’entraînement seulement |
+| Mouvement réduit suivi par défaut, avec une proposition unique | Le réglage du téléphone peut être un vrai besoin, ou une économie de batterie oubliée | Mouvement complet d’office |
 | Code-barres à saisir au clavier si le navigateur ne lit pas la caméra | Pas de bibliothèque à charger | Lecteur en JavaScript inclus dans l'app |
 
 ## Un seul entraîneur : ordre de priorité quand deux règles se contredisent

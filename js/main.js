@@ -10,6 +10,8 @@ import * as bouger from './ecrans/bouger.js';
 import * as progres from './ecrans/progres.js';
 import * as niveau from './ecrans/niveau.js';
 import { accueillir } from './ecrans/reglages.js';
+import { morpher } from './morphe.js';
+import { proposerMouvement } from './vivant.js';
 const E = { accueil, manger, bouger, progres, niveau }, ORDRE = Object.keys(E), NOMS = { accueil: 'Accueil', manger: 'Repas', bouger: 'Séances', progres: 'Progrès', niveau: 'Niveau' }, racine = $('#app'); let vue = null, trait = null;
 const COURBE = 'cubic-bezier(.16,1,.3,1)';
 let ancienId = null;
@@ -25,11 +27,11 @@ function poser(sens) {
   relogerAvis();
 }
 app.aller = (id) => { if (!E[id]) return; if (S.profil && !semaine()) { assurer().then(() => app.aller(id)).catch(pasEcrit); return; } while (feuilleOuverte()) feuilleOuverte().fermer(); const a = ORDRE.indexOf(app.ecran), b = ORDRE.indexOf(id); if (a === b) { scrollTo({ top: 0, behavior: calme() ? 'auto' : 'smooth' }); return; } if (id === 'manger') manger.remettreAujourdhui(); app.ecran = id; poser(b > a ? 1 : -1); nav(); };
-app.maj = (sens) => { suivreCalme(); if (!vue) return; if (S.profil && !semaine()) { assurer().then(() => app.maj(sens)).catch(pasEcrit); return; } const m = E[app.ecran]; if (m.maj) { m.maj(vue); return; } const y = scrollY; if (sens && !calme()) { vue.innerHTML = m.rendu(); vue.animate([{ transform: `translate3d(${sens * 24}px,0,0)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: COURBE }); } else vue.innerHTML = m.rendu(); animer(vue); m.apres?.(vue); scrollTo(0, y); };
+app.maj = (sens) => { suivreCalme(); if (!vue) return; if (S.profil && !semaine()) { assurer().then(() => app.maj(sens)).catch(pasEcrit); return; } const m = E[app.ecran]; if (m.maj) { m.maj(vue); return; } const y = scrollY; if (sens && !calme()) { vue.innerHTML = m.rendu(); vue.animate([{ transform: `translate3d(${sens * 24}px,0,0)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: COURBE }); } else morpher(vue, m.rendu()); animer(vue); m.apres?.(vue); scrollTo(0, y); };
 function nav() { for (const b of $$('nav [data-a]')) { const on = b.dataset.a === `aller:${app.ecran}`; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); } trait?.vers(ORDRE.indexOf(app.ecran)); }
 function monter() {
   racine.innerHTML = `${S.demo ? '<div class="demo" role="note"><span>Démo : données fictives</span><button data-a="demo-fin">Retirer</button></div>' : ''}<div class="pile-ecrans"></div><nav aria-label="Navigation"><i class="trait"></i>${ORDRE.map((k) => `<button data-a="aller:${k}">${ic(k)}<span>${NOMS[k]}</span></button>`).join('')}</nav>`; document.body.classList.toggle('mode-demo', S.demo);
-  const t = $('nav .trait'); trait = ressort(0, (v) => { t.style.transform = `translate3d(${v * 100}%,0,0)`; }, RAIDE); vue = null; app.ecran = 'accueil'; poser(0); nav(); if (S.actif) bouger.ouvrirMission();
+  const t = $('nav .trait'); trait = ressort(0, (v) => { t.style.transform = `translate3d(${v * 100}%,0,0)`; }, RAIDE); vue = null; app.ecran = 'accueil'; poser(0); nav(); if (S.actif) bouger.ouvrirMission(); proposerMouvement();
 }
 agir({ aller: (id) => app.aller(id), 'fermer-feuille': () => feuilleOuverte()?.fermer(), 'relancer': () => location.reload() });
 document.addEventListener('ergol', (v) => ACT[v.detail]?.());

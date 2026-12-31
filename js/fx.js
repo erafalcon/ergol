@@ -57,4 +57,6 @@ const SONS = {
 export const son = (n, x) => SONS[n]?.(x);
 const VIB = { touche: 6, cran: 3, valide: 14, retire: 10, serie: [18, 30, 28], tic: 10, depart: [40, 40, 120], reposFini: [80, 80, 80, 80, 160], record: [60, 40, 160], palier: [16, 50, 24], progres: 14, niveau: [50, 30, 30, 30, 140], verrou: 12, acquis: [70, 40, 40], complet: [90, 50, 60, 50, 260] };
 export const vibre = (n) => { if (S.reglages?.vibration && navigator.vibrate && VIB[n] != null) { try { navigator.vibrate(VIB[n]); } catch { /* bloqué */ } } };
-export const retour = (n, x) => { son(n, x); vibre(n); };
+// vivant.js complète la banque de sons et prend la main sur les touches ordinaires : le contact a déjà répondu.
+export const atelier = { SONS, VIB, note, souffle, garde: null };
+export const retour = (n, x) => { if (atelier.garde?.(n)) return; son(n, x); vibre(n); };
