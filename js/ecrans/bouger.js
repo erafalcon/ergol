@@ -1,5 +1,5 @@
 import { S, D, bilan, corps, mettre, uid, ecrireActif, ecrireReglages, ecrireJour, uP, contexte, preparer, semaine, semaineVue, sansCal, jourDe } from '../store.js';
-import { prevoir as prevoirCopie, copieAuto } from './drive.js';
+import { prevoir as prevoirCopie, seanceFinie } from './drive.js';
 import { agir, app, gagner } from '../app.js';
 import { e, ic, bouton, nb, pl, jauge, feuille, avis, relogerAvis, fondre, pasEcrit, demander, confirmer, unefois, $ } from '../ui.js';
 import { couche } from '../pile.js';
@@ -274,7 +274,7 @@ async function terminer(arret, signal) {
   if (!stop && reste && !(await confirmer({ titre: 'Terminer la séance', texte: `${n} séries faites, ${reste} non faites. Ce qui est fait compte pour ta semaine.`, oui: 'Terminer', non: 'Continuer' }))) return;
   if (fini) return; fini = true; const av = corpsS(), s = { id: a.id, d: d0, t0: a.t0, t1: Date.now(), type: 'muscu', nom: a.nom, exos: a.exos.filter((f) => f.s.length).map(({ ok, ...f }) => f), douleur: a.douleur, ...Object.fromEntries(['c', 'prog', 'vol', 'allege', 'reprise', 'legere', 'courte'].filter((k) => a[k]).map((k) => [k, a[k]])), ...(stop ? { arret } : {}), ...(signal ? { signal } : {}), ...(jourDe(d0)?.forme <= 2 || S.seances.some((q) => q.type === 'sport' && q.d === plus(d0, -1)) ? { excuse: true } : {}) };
   const p0 = bilan().pts; let info = null, med = []; try { med = (await gagner(async () => { info = await G.finirSeance(s); await ecrireActif(null); }, { muet: true, sobre: stop })).nouv; } catch (x) { fini = false; pasEcrit(x, 'Séance pas encore enregistrée. Libère de l’espace, puis touche Terminer.'); return; }
-  if (!stop) copieAuto(); // la séance est déjà enregistrée : la copie part à côté, dans le même geste
+  seanceFinie(s.id, stop); // la séance est déjà enregistrée : la copie part à côté, dans le même geste
   const ap = corps(d0), pts = bilan().pts - p0; fermerMission(); await pause(320);
   if (stop) { consigne(s); return; } // la santé d'abord, et seule
   if (ap.complet && !av.complet) corpsComplet({ total: ap.total, semaine: `Semaine du ${dire(ap.lundi, 'date')}`, muscles: D.muscles.map((m) => m.id) });
@@ -319,7 +319,7 @@ async function clicMission(v) {
 /* ---------- Cardio et sport ---------- */
 // vieux : une activité déjà au journal, qu'on corrige.
 function libre(type, vieux) {
-  const garde = unefois();
+  const garde = unefois(); if (!vieux) prevoirCopie();
   const L = type === 'cardio' ? D.cardio : D.sports, der = vieux || [...S.seances].reverse().find((s) => s.type === type), auj = cle(), JR = Array.from({ length: 7 }, (_, i) => plus(auj, -i)), mien = type === 'sport' ? S.profil.sport?.id : der?.quoi || (E.aModule(S.profil, 'genou') ? 'velo_stationnaire' : 'marche_exterieur');
   let q = (L.find((x) => x.id === (vieux?.quoi || mien || der?.quoi)) || L[0]).id, tout = false, min = der ? Math.round((der.t1 - der.t0) / 6e4) : null, km = vieux?.cardio?.km || null, rpe = der?.rpe || null, jr = vieux?.d || auj, tete = vieux?.signal === 'commotion'; if (vieux && !JR.includes(vieux.d)) JR.push(vieux.d);
   const f = feuille(() => `<div class="puces defile jours" role="group" aria-label="Quel jour">${JR.map((d, i) => `<button class="puce ${d === jr ? 'actif' : ''}" data-jr="${d}" aria-pressed="${d === jr}">${i < 2 ? relatif(d) : i < 7 ? dire(d, 'semaine')[0].toUpperCase() + dire(d, 'semaine').slice(1) : dire(d)}</button>`).join('')}</div><div class="choisi"><p>${q === mien ? (type === 'sport' ? 'Ton sport' : der ? 'Ton choix habituel' : 'Facile pour commencer') : 'Choisi'}</p><b>${e(L.find((x) => x.id === q).nom)}</b><button class="lien" data-tout>${tout ? 'Fermer la liste' : 'Changer'}</button></div>${tout ? `<div class="puces enroule">${L.map((x) => `<button class="puce ${x.id === q ? 'actif' : ''}" data-q="${x.id}" aria-pressed="${x.id === q}">${e(x.nom)}</button>`).join('')}</div>` : ''}<button class="ligne-champ" data-c="min"><span>Durée</span><b>${min ? `${nb(min)} min` : '<em>À saisir</em>'}</b></button>${type === 'cardio' ? `<button class="ligne-champ" data-c="km"><span>Distance, facultative</span><b>${km ? `${nb(km, 2)} km` : '<em>À saisir</em>'}</b></button>${min && km ? `<p class="saisie-note">Allure : ${allure(min, km)}</p>` : ''}` : ''}<h3>Effort ressenti</h3><div class="echelle-d dix" role="group" aria-label="Effort de 1 à 10">${Array.from({ length: 10 }, (_, i) => `<button data-e="${i + 1}" class="${rpe >= i + 1 ? 'plein' : ''} ${rpe === i + 1 ? 'actif' : ''}" aria-pressed="${rpe === i + 1}" style="--h:${14 + i * 6}px"><i></i>${i + 1}</button>`).join('')}</div><div class="bornes"><span>Très facile</span><span>Maximal</span></div>${type === 'sport' ? `<button class="bascule" role="switch" aria-checked="${tete}" data-tete><span><b>J’ai reçu un coup à la tête</b>${tete ? `<small>${e(D.messages.commotion)}</small>` : ''}</span><i></i></button>` : ''}${bouton('Enregistrer', 'l-ok', { x: min && rpe ? '' : 'disabled' })}`, { titre: type === 'cardio' ? 'Cardio' : 'Sport' });
@@ -328,7 +328,7 @@ function libre(type, vieux) {
     else if (d.c) { const m = d.c === 'min', n = await demander({ titre: m ? 'Durée' : 'Distance', unite: m ? 'min' : 'km', valeur: m ? min : km, dec: m ? 0 : 2, ok: 'OK', max: m ? 900 : 500 }); if (n) { m ? (min = n) : (km = n); f.maj(); } }
     else if (d.a === 'l-ok') { v.stopPropagation(); await garde(v, async () => {
       const n = L.find((x) => x.id === q), s = { ...(vieux || { id: uid() }), ...G.horaire(jr, min, vieux), type, quoi: q, nom: n.nom, rpe, ...(type === 'cardio' ? { cardio: { km: km || 0 } } : {}) }; if (tete) s.signal = 'commotion'; else delete s.signal;
-      await gagner(() => mettre('seances', s), { sobre: tete }); if (tete && vieux?.signal !== 'commotion') await G.arreter(E.nouveauxArrets(s)); retour(tete ? 'valide' : 'acquis'); f.fermer(); app.maj(); if (tete) { setTimeout(() => consigne(s), 340); return; } avis(vieux ? `${s.nom} : modifié` : `${s.nom}, ${relatif(s.d).toLowerCase()} : ajouté. C’est déjà compté dans ta cible.`);
+      await gagner(() => mettre('seances', s), { sobre: tete }); if (!vieux) seanceFinie(s.id, tete); if (tete && vieux?.signal !== 'commotion') await G.arreter(E.nouveauxArrets(s)); retour(tete ? 'valide' : 'acquis'); f.fermer(); app.maj(); if (tete) { setTimeout(() => consigne(s), 340); return; } avis(vieux ? `${s.nom} : modifié` : `${s.nom}, ${relatif(s.d).toLowerCase()} : ajouté. C’est déjà compté dans ta cible.`);
     }); }
   });
 }

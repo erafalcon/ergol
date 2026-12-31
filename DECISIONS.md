@@ -133,14 +133,18 @@ Série en plus du côté faible et médaille « Des deux côtés » (il faudrait
 | Un fichier par semaine, mis à jour dans la semaine | Un an de recul en 52 petits fichiers | Un seul fichier, ou un par jour |
 | L'app ne supprime jamais rien dans Drive, même un vieux fichier | Une erreur de l'app ne peut pas détruire une copie | Ménage automatique après un an |
 | En cas de doute, un nouveau fichier à côté, sans poser de question | Une question en fin de séance dérange, et la mauvaise réponse détruirait la bonne copie | Demander |
-| « Nettement plus de données » : plus de 5 % et plus de 5 éléments d'écart, 2 séances de plus, ou des photos que le téléphone n'envoie pas | Quelques suppressions normales ne créent pas de fichier en trop | |
+| Le fichier de la semaine est remplacé seulement s'il perd au plus 5 éléments en tout, et aucune séance. Les identifiants sont comparés, pas les totaux | 100 repas remplacés par 100 autres donnent le même total. Un pourcentage laissait filer la perte copie après copie | Fusionner les deux |
+| La première copie après une restauration va toujours dans un nouveau fichier | Revenir à une vieille copie ne doit pas effacer la plus récente | |
+| Après chaque accès donné par Google, l'adresse est vérifiée avant tout envoi. Autre compte : rien ne part, la personne choisit | Google peut répondre avec le compte de quelqu'un d'autre sur le même téléphone | Suivre le compte qui répond |
 | Le fichier d'un autre appareil n'est jamais remplacé | Deux téléphones ne s'écrasent pas | Le plus récent gagne |
 | Taille et empreinte SHA-256 comparées avant d'écrire « Copié » | Le navigateur calcule SHA-256 lui-même, pas MD5 | |
 | Photos non copiées par défaut. Avec les photos, chaque semaine les contient toutes, jusqu'à 100 Mo | Simple et restaurable d'un seul fichier, mais lourd | Photos dans des fichiers séparés |
-| Copie automatique après l'enregistrement de la séance, jamais avant; aucune après un malaise ou un arrêt | La séance et la santé passent avant | |
+| Copie automatique après chaque séance, sport et cardio compris, une fois la séance enregistrée. Aucune fenêtre après un malaise, un arrêt ou un coup à la tête : l'écran dit « 1 séance pas encore copiée » | La séance et la santé passent avant, et rien n'est annoncé comme copié à tort | Une fois par 20 heures |
+| Délier ne retire pas l'accès chez Google, et donne l'adresse pour le faire soi-même | Avec cette portée, un retrait pourrait rendre les anciennes copies invisibles pour l'app. À vérifier sur le vrai Google | Retirer l'accès |
+| Une fenêtre de Google sans réponse est abandonnée après 2 minutes | Dix minutes bloquaient toute copie | |
 | L'adresse du compte Google est affichée et gardée sur ce téléphone | Voir quel compte est relié, et éviter que Google redemande lequel choisir | Ne rien afficher |
 | La ligne « plus de 7 jours » remplace le rappel de sauvegarde en fichier quand Drive est relié | Un seul rappel à la fois | |
-| L'app dit à Google de quel site elle vient, seulement après « Relier » | Google vérifie le site avant de donner l'accès | |
+| L'app dit à Google de quel site elle vient, le temps du script et de la fenêtre seulement | Google vérifie le site avant de donner l'accès | |
 
 ## Confidentialité
 Aucune donnée réelle dans le code, les tests ou la démo. Appels externes faits par l'app : Open Food Facts, avec le numéro du code-barres, et Google, seulement si la personne relie son Drive. La copie va directement du téléphone à son Drive. L'accès de Google dure une heure et reste en mémoire : il n'est jamais écrit. L'adresse IP du téléphone y est visible, comme pour tout site. Une photo de repas sort du téléphone seulement si la personne la partage elle-même vers une autre app; les règles de cette app s'appliquent alors.

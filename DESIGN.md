@@ -91,13 +91,16 @@ Sept colonnes : la séance en haut, les glucides en barre et en grammes. Orange 
 - Le « 1 » a deux largeurs : proportionnelle partout, fixe seulement où un chiffre change sur place (chronos, charge, pavé). Voir `font-variant-numeric` et `tools/ajouter-un.py`.
 
 ## Copie dans Google Drive : `js/drive.js`, `js/ecrans/drive.js`, `css/drive.css`
-- `js/drive.js` n'a aucun écran : `charger()` (script de Google), `jeton()`, `relier()`, `copier(faire, suivi)`, `lister()`, `lire(f)`, `delier()`. Chaque erreur est un `ErrDrive` avec un code; la phrase est dans `MOTS`. Le texte de Google et le jeton ne passent jamais dans un message.
-- `requestAccessToken` ouvre une fenêtre : il doit partir dans le geste. Un bouton « Google » n'est donc actif qu'une fois le script chargé. Script chargé à l'ouverture de « Relier », de Réglages si déjà relié, et au premier toucher d'une séance si une copie automatique est due. Jamais au démarrage.
-- L'état de ce téléphone (relié, adresse du compte, dernière copie, réglages de copie) vit dans `localStorage`, clé `ergol.drive`. Il n'entre ni dans `exporter`, ni dans la restauration, ni dans la base.
-- Un fichier de Drive porte sa semaine, son appareil et ses comptes dans `appProperties` : la liste se lit sans télécharger. Le dossier et les fichiers sont reconnus par ces marques, même renommés.
-- `.dr` état de la copie : nuage, en route ou jamais faite; crochet bleu, copie récente; info, plus de 7 jours. Une erreur reste écrite sous l'état jusqu'à la prochaine réussite.
+- `js/drive.js` n'a aucun écran : `charger()` (script de Google), `jeton()`, `annuler()`, `relier()`, `adopter()`, `copier(faire, suivi)`, `lister()`, `lire(f)`, `delier()`. Chaque erreur est un `ErrDrive` avec un code; la phrase est dans `MOTS`. Le texte de Google et le jeton ne passent jamais dans un message.
+- **Fenêtre.** `requestAccessToken` doit partir dans le geste. Un bouton « Google » n'est donc actif qu'une fois le script chargé : à l'ouverture de « Relier », de Réglages si déjà relié, au premier toucher d'une séance et à l'ouverture de Sport ou Cardio. Jamais au démarrage. Un toucher pendant l'attente rouvre la fenêtre, « Annuler » rend la main, abandon après 2 minutes. Chaque fenêtre a son numéro (`tour`) : la réponse d'une fenêtre remplacée ou annulée ne fait rien.
+- **Compte.** Après chaque nouveau jeton, l'adresse est lue avant toute autre demande. Autre compte ou adresse illisible : rien ne part.
+- **Remplacer un fichier.** `manquants(drive, téléphone)` compare les identifiants de chaque lot. Au plus 5 éléments perdus pour toute la vie du fichier (`ote`), aucune séance; sinon un nouveau fichier. `apresRestauration()` force un nouveau fichier. Les identifiants de la dernière copie sont dans `ergol.drive.ids`; si l'empreinte du fichier a changé, il est relu.
+- **État de ce téléphone** : `localStorage`, clé `ergol.drive`. Il n'entre ni dans `exporter`, ni dans la restauration, ni dans la base. `dues` : séances pas encore copiées. `perdu` : la dernière copie n'est plus dans Drive, ou a changé.
+- Un fichier de Drive porte sa semaine, son appareil et ses comptes dans `appProperties` : la liste se lit sans télécharger. Le dossier et les fichiers sont reconnus par ces marques, même renommés. L'ordre suit l'horloge de Drive, pas celle du téléphone.
+- `.dr` état de la copie : nuage, en route ou jamais faite; crochet bleu, copie récente et complète; info, plus de 7 jours, séance pas encore copiée ou copie disparue. Une erreur reste écrite sous l'état jusqu'à la prochaine réussite.
 - Une copie de Drive et un fichier passent par le même `proposer()` de `reglages.js`.
-- `tests/faux-google.mjs` imite Drive pour `tests/drive.test.mjs` et le parcours `drive`. Il ne prouve rien sur le vrai Google.
+- `node tests/mutations-drive.mjs` retire chaque protection une à une et vérifie qu'un test échoue. À relancer après un changement dans `js/drive.js`.
+- `tests/faux-google.mjs` imite Drive pour `tests/drive.test.mjs`, `tests/drive-ecran.test.mjs` et le parcours `drive`. Il ne prouve rien sur le vrai Google.
 
 ## Réaction au doigt : `js/vivant.js` et `css/vivant.css`
 Règle : la réponse part au contact (`pointerdown`), dans la première image, et déborde du pouce. L'action, elle, n'attend jamais une animation.
