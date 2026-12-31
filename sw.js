@@ -1,5 +1,5 @@
 // Hors ligne : tout est mis en cache à l'installation. Une nouvelle version attend l'accord de la personne.
-const VERSION = 'ergol-6';
+const VERSION = 'ergol-7';
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'css/jetons.css', 'css/ergol.css', 'fonts/ergol-din-400.woff2', 'fonts/ergol-din-700.woff2', 'icons/icone.svg', 'icons/icone-192.png',
   ...['main', 'app', 'store', 'db', 'dates', 'calc', 'sauvegarde', 'entrainement', 'nutrition', 'motivation', 'coach', 'gestes', 'migration', 'fx', 'ui', 'corps', 'hud', 'graphe', 'recherche', 'codebarre', 'demo', 'ecrans/accueil', 'ecrans/manger', 'ecrans/bouger', 'ecrans/progres', 'ecrans/niveau', 'ecrans/plan', 'ecrans/sources', 'ecrans/reglages'].map((f) => `js/${f}.js`),
   ...['exercices.json', 'programmes.json', 'regles.json', 'courants.json', 'repas-modeles.json', 'muscles.json', 'sources.json', 'foods.json', 'corps.bin'].map((f) => `data/${f}`)];

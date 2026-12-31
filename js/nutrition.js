@@ -4,7 +4,7 @@ const ar = (v, p) => Math.round(v / p + 1e-9) * p, borne = (v, a, b) => Math.min
 export const OBJECTIFS = [['gras', 'Perdre du gras', 'Déficit d’environ 15 %'], ['leger', 'Léger déficit', 'Environ 10 % sous ton entretien, pour garder l’énergie de bâtir du muscle'], ['maintien', 'Garder mon poids', 'Bâtir du muscle à poids stable'], ['muscle', 'Prendre du muscle', 'Petit surplus de 5 %']];
 
 /* ---------- Drapeaux de santé : ils l'emportent sur tout ---------- */
-// Cœur et tension : même règle qu'une autre restriction médicale. Un avis favorable lève ces deux-là seulement.
+// Cœur, tension ou autre suivi : un rappel, jamais un verrou. La personne choisit son objectif et ses calories, au-dessus du minimum.
 const SANTE = { coeur: 'autre_condition', grossesse: 'grossesse_allaitement', diabete: 'diabete_traite', rein: 'maladie_renale', alimentaire: 'trouble_alimentaire', autre: 'autre_condition' };
 export function drapeaux(P, kg, R) {
   const l = []; if (P.ans < 18) l.push('moins_18'); for (const s of P.sante || []) if (SANTE[s] && !l.includes(SANTE[s]) && !(P.avis && SANTE[s] === 'autre_condition')) l.push(SANTE[s]); if (P.cm && kg && kg / (P.cm / 100) ** 2 < 18.5) l.push('poids_insuffisant');
@@ -35,10 +35,10 @@ export function cibles(P, kg, R, cal = {}) {
 }
 
 /* ---------- Cibles modifiées à la main ----------
-   L’énergie ne passe jamais sous le minimum, ni sous l’entretien si une condition de santé attend un avis. Le total des macros vaut toujours l’énergie :
+   L’énergie ne passe jamais sous le minimum, ni sous l’entretien si le poids est déjà insuffisant. Le total des macros vaut toujours l’énergie :
    les glucides cèdent la place, ou les lipides quand ce sont les glucides qu’on a fixés. */
 export function manuelle(c, m, R, pause) {
-  if (!m || c.sans) return c; const min = c.drapeaux.some((d) => d === 'autre_condition' || d === 'poids_insuffisant') ? Math.max(c.plancher, c.entretien) : c.plancher, prot = m.prot ?? c.prot, moins = 4 * prot, lipDe = (k, g) => Math.max(c.lipMin, Math.round((k - moins - 4 * g) / 9)), gluDe = (k, l) => Math.max(0, ar((k - moins - 9 * l) / 4, 5));
+  if (!m || c.sans) return c; const min = c.drapeaux.includes('poids_insuffisant') ? Math.max(c.plancher, c.entretien) : c.plancher, prot = m.prot ?? c.prot, moins = 4 * prot, lipDe = (k, g) => Math.max(c.lipMin, Math.round((k - moins - 4 * g) / 9)), gluDe = (k, l) => Math.max(0, ar((k - moins - 9 * l) / 4, 5));
   let kcal = m.kcal && !pause ? Math.max(m.kcal, min) : c.kcal, glu, lip; if (m.glu != null && m.lip != null && !m.kcal && !pause) kcal = Math.max(min, moins + 4 * m.glu + 9 * m.lip);
   if (m.glu != null) { glu = m.glu; lip = lipDe(kcal, glu); } else { lip = m.lip ?? c.lip; glu = gluDe(kcal, lip); }
   const som = moins + 4 * glu + 9 * lip; if (som > kcal + 25) kcal = ar(som, 10);

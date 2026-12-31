@@ -73,7 +73,7 @@ L'accueil montre un seul conseil. `js/coach.js` les classe dans cet ordre, et un
 | Exercice débloqué qui fait mal | Il recule aussi, d'un seul palier par séance | Un événement, un recul |
 | Cible à la main sous le minimum | Le minimum est gardé et l'app dit pourquoi | Règle « toute cible calculée ou ajustée » |
 | Macros à la main | Le total vaut toujours l'énergie : les glucides s'ajustent, ou les lipides si on fixe les glucides | Sinon l'énergie affichée est fausse |
-| Cœur, tension ou autre suivi | Aucun déficit sans avis médical, même à la main | Règle de l'expert en nutrition |
+| Cœur, tension ou autre suivi | Un rappel, sans bloquer l’objectif ni la cible manuelle. Le minimum calorique reste | La personne décide. Diabète traité, reins, grossesse, trouble alimentaire et moins de 18 ans gardent leurs règles |
 | Sport ajouté quand des journées sont déjà fixées | La semaine peut finir au-dessus ou en dessous. L'app donne l'écart, sans rembourser | Ne jamais compenser |
 | Temps par séance | 60 minutes par défaut pour un nouveau plan. Un plan existant ne change pas | Valeur de l'expert |
 | Remplacement qui change de muscle | L'app le dit, et la dose prévue ne bouge pas | Le muscle reste à travailler dans la semaine |
