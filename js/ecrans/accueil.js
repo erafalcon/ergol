@@ -70,7 +70,7 @@ export function rendu() {
   <button class="lect g" data-a="aller:manger"></button><button class="lect d" data-a="aller:manger"></button></div>
   <ol class="sem" aria-label="Entraînements de la semaine"></ol><div class="tendance"></div><section class="ensuite" aria-label="À faire ensuite"></section>`;
 }
-const libVue = () => { const b = $('.vue'); if (!b || !C) return; b.lastElementChild.textContent = C.dos ? 'Face' : 'Dos'; b.classList.toggle('dos', C.dos); };
+const libVue = () => { const b = $('.vue'); if (!b || !C) return; $('span', b).textContent = C.dos ? 'Face' : 'Dos'; b.classList.toggle('dos', C.dos); };
 export function apres(el) {
   C = new Corps($('.gl', el), { h: 2.02, y: -0.035, balayage: !demarre && !calme(), surTouche: (z) => { if (C.finir) { C.finir(); return; } if (z) muscle(z); } }); C.surTour = libVue; A = new Arcs($('.arcs', el));
   if (C.panne) el.classList.add('sans-gl'); C.chargement.catch(() => el.classList.add('sans-gl'));

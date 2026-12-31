@@ -13,6 +13,8 @@ export class Graphe {
     c.addEventListener('keydown', (e) => { if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || !this.o) return; e.preventDefault(); const n = this.o.lignes[0].pts.length; this.i = borne((this.i ?? n - 1) + (e.key === 'ArrowLeft' ? -1 : 1), 0, n - 1); this.lire?.(this.i); this.dessiner(); });
     this.ro = new ResizeObserver(d); this.ro.observe(hote);
   }
+  // L'hôte survit maintenant aux mises à jour : sans ça, chaque ancien graphique continuait de se redessiner.
+  detruire() { this.ro.disconnect(); for (const r of [this.a, this.b, this.y0, this.y1, this.ap]) r.fin(); this.o = null; }
   // o : { de, a, lignes: [{ pts:[{d,v}], c, type, tirets }], cible, zero, pas, fmt, titre }
   donner(o) {
     const premier = !this.o; this.o = o; this.i = null; const V = o.lignes.flatMap((l) => l.pts.filter((p) => p.d >= o.de && p.d <= o.a).map((p) => p.v)); if (o.cible) V.push(o.cible * 1.05); let m = V.length ? Math.min(...V) : 0, M = V.length ? Math.max(...V) : 1; if (o.zero) m = 0; const e = (M - m) * 0.12 || Math.max(1, M * 0.05); if (!o.zero) m -= e; M += e;

@@ -1,11 +1,12 @@
 // Ergol vivant : tout ce qui répond au doigt. Rien ici ne décide d'une action, sauf le pavé, qui agit au contact.
 // Principe : la réponse part au pointerdown, dans la même image, et vit à côté du bouton. Aucune action n'attend une animation.
-import { S, sansCal, cibleDu, ecrireReglages } from './store.js';
-import { atelier, calme, ressort, borne, NET } from './fx.js';
+import { S, D, sansCal, cibleDu, totalJour, ecrireReglages } from './store.js';
+import { atelier, calme, borne } from './fx.js';
 import { app } from './app.js';
-import { $, $$, nb, lireNb, avis } from './ui.js';
+import { $, $$, nb, avis } from './ui.js';
 import { cle } from './dates.js';
-import { somme } from './calc.js';
+import { ZONES } from './corps.js';
+import { Macros } from './vues.js';
 import * as accueil from './ecrans/accueil.js';
 import * as bouger from './ecrans/bouger.js';
 const { SONS, VIB, note, souffle } = atelier;
@@ -37,6 +38,11 @@ const M = (o) => ({ e: 0.95, p: 6, y: 3, c: 0, l: 'blanc', n: 0, s: 'appui2', t:
 const MAT = [
   ['.f-sante *, .avis.err *, [data-a^="m-stop"], [data-a^="d-stop"], .danger, [data-a=malaise], .appel', M({ e: 0.97, p: 3, c: 13, s: 'appui2' })], // santé et suppression : une réponse nette, jamais une fête
   ['.touche', M({ e: 0.9, p: 9, y: 4, c: 10, n: 5, s: 'chiffre' })],
+  ['.mac-c', M({ e: 0.95, p: 6, y: 2, s: 'appui2', n: 0 })],
+  ['.ver-c', M({ e: 0.82, p: 10, y: 1, c: 0, trait: false, s: 'appui2', t: true, l: 'froid' })],
+  ['.vig', M({ e: 0.9, p: 9, c: 9, s: 'doux', t: true })],
+  ['.t-poids', M({ e: 0.94, p: 7, c: 9, n: 5, s: 'appui2' })],
+  ['.mac-imp .lien', M({ e: 0.94, p: 6, c: 9, n: 4, s: 'appui2' })],
   ['.gros', M({ e: 0.88, p: 9, y: 4, c: 10, s: null })],
   ['.val', M({ e: 0.98, p: 4, y: 0, c: 10, s: 'doux', t: true })],
   ['.b.geant', M({ e: 0.955, p: 7, y: 5, c: 13, l: 'feu', n: 22, s: 'appui' })],
@@ -49,7 +55,7 @@ const MAT = [
   ['.puce', M({ e: 0.92, p: 8, c: 9, n: 4, s: 'doux', t: true })],
   ['.carte', M({ e: 0.96, p: 5, c: 12, n: 4, s: 'doux', t: true })],
   ['.onglets button', M({ e: 0.93, p: 0, trait: false, s: 'doux', t: true, g: 1.6 })],
-  ['.ligne, .ligne-champ, .rappel button', M({ e: 0.97, p: 3, y: 2, c: 10, s: 'doux', t: true })],
+  ['.ligne, .ver-l, .ligne-champ, .rappel button', M({ e: 0.97, p: 3, y: 2, c: 10, s: 'doux', t: true })],
   ['.jr, .forme button, .echelle-d button', M({ e: 0.92, p: 5, y: 0, trait: false, s: 'doux', t: true })],
   ['.lect, .allumes', M({ e: 0.94, p: 8, y: 0, trait: false, s: 'doux' })],
   ['summary, .lien, .pq, .type-l, .jour-t, .m-fin, .sem button, .niv, .vue, .outils button, .avis button, .piste button, .demo button', M({ e: 0.93, p: 6, y: 1, trait: false, s: 'doux' })],
@@ -151,24 +157,27 @@ addEventListener('pointerdown', (ev) => {
 addEventListener('pointerdown', (ev) => { const t = ev.target.closest?.('.touche'); if (!t || t.disabled || ev.button > 0) return; t.click(); avale = t; });
 const finir = (ev, annule) => { const a = AP.get(ev.pointerId); if (!a) return; AP.delete(ev.pointerId); lacher(a); relacher(a, annule); };
 addEventListener('pointerup', (ev) => finir(ev, false), { capture: true }); addEventListener('pointercancel', (ev) => finir(ev, true), { capture: true });
+// Lire une courbe au doigt : une onde au contact, puis un cran par point, dont la hauteur suit la date.
+let surCourbe = null; const CO = '.g-zone canvas, .cp-hote canvas'; addEventListener('pointerdown', (ev) => { if (!ev.target.matches?.(CO)) return; surCourbe = { x: ev.clientX }; onde(ev.clientX, ev.clientY, 'froid'); }, true); addEventListener('pointermove', (ev) => { if (surCourbe) surCourbe.x = ev.clientX; }, { capture: true, passive: true }); for (const q of ['pointerup', 'pointercancel']) addEventListener(q, () => { surCourbe = null; }, true);
+// Une pesée se pose sur sa courbe.
+document.addEventListener('posee', (ev) => { const { x, y } = ev.detail; onde(x, y, 'froid'); sentir('arrive'); if (calme()) return; bande(y - 20, 40); for (let i = 0; i < 12; i++) eclat(x, y, (Math.random() - 0.5) * 260, -90 - Math.random() * 190, 0.45, 'froid'); reveiller(); });
 addEventListener('contextmenu', (ev) => { if (ev.target.closest?.('.gros,.val,.touche')) ev.preventDefault(); });
 
 // Toucher confirmé. Capture : on note l'état d'avant, les écrans feront leur travail ensuite.
 addEventListener('click', (ev) => {
   if (ev.isTrusted && ev.detail && avale && ev.target.closest?.('.touche') === avale) { avale = null; ev.stopImmediatePropagation(); ev.preventDefault(); return; }
   const b = ev.target.closest?.(HOTE); if (!b || b.disabled) return; if (glisse && b.matches('.val')) { glisse = false; ev.stopImmediatePropagation(); ev.preventDefault(); return; }
-  const a = dernier?.b === b ? dernier : null; if (a && !a.senti) { a.senti = true; sentir(a.m.s); } noterSelection(b); noterValeur(b); if (b.dataset.k) avantTouche(b); reveiller();
+  const a = dernier?.b === b ? dernier : null; if (a && !a.senti) { a.senti = true; sentir(a.m.s); } noterSelection(b); noterValeur(b); if (b.matches('[data-k],[data-por]')) { avantTouche(); const suite = () => apresTouche(b); ev.isTrusted ? setTimeout(suite) : queueMicrotask(suite); } reveiller();
 }, true);
-addEventListener('click', (ev) => { const b = ev.target.closest?.('[data-k],[data-por]'); if (b) apresTouche(b); });
 // Les écrans demandent « touche » ou « cran » pour un bouton : le contact a déjà sonné, on ne le dit pas deux fois.
-atelier.garde = (n) => { if (n !== 'touche' && n !== 'cran') return false; if (rouleau) { rouleau = false; return true; } const a = dernier; if (!a || !a.senti || performance.now() - a.t0 > 1500) return false; if (!a.dit) { a.dit = true; if (a.m.l !== 'feu' && !AP.has(a.id)) sentirSon('relache'); } return true; };
+atelier.garde = (n) => { if (n !== 'touche' && n !== 'cran') return false; if (rouleau) { rouleau = false; return true; } if (n === 'cran' && surCourbe) { sentir('rouleau', (surCourbe.x / innerWidth) * 24 - 12); return true; } const a = dernier; if (!a || !a.senti || performance.now() - a.t0 > 1500) return false; if (!a.dit) { a.dit = true; if (a.m.l !== 'feu' && !AP.has(a.id)) sentirSon('relache'); } return true; };
 
 /* ---------- 6. Sélection : la lumière glisse de l'ancien choix au nouveau ---------- */
-const GROUPE = '.puces, .cartes, .onglets, .forme, .reserve > div, .g-pied > .puces', ACTIF = '.actif, [aria-selected="true"]', gl = document.createElement('v-g'); gl.setAttribute('aria-hidden', 'true'); let sel = null;
+const GROUPE = '.puces, .cartes, .onglets, .forme, .mac-champs, .reserve > div', ACTIF = '.actif, [aria-selected="true"]', gl = document.createElement('v-g'); gl.setAttribute('aria-hidden', 'true'); let sel = null;
 const seul = (G) => { const l = G.querySelectorAll(ACTIF); return l.length === 1 ? l[0] : null; };
-function noterSelection(b) { const G = b.closest(GROUPE); sel = null; if (!G) return; const v = seul(G); if (!v || v === b) return; const r = v.getBoundingClientRect(); sel = { r, b, q: signe(b), t: performance.now(), l: b.matches('.onglets *') }; }
+function noterSelection(b) { const G = b.dataset.a === 'mac-suiv' ? $('.mac-champs', racine()) : b.closest(GROUPE); sel = null; if (!G) return; const v = seul(G); if (!v || v === b) return; sel = { G, v, r: v.getBoundingClientRect(), b, q: signe(b), t: performance.now(), l: b.matches('.onglets *') || G.matches('.mac-champs') }; }
 function suivreSelection(now) {
-  if (!sel) return false; if (now - sel.t > 700) { sel = null; return false; } const b = jumeau(sel); if (!b || !b.matches(ACTIF)) return true; const r = sel.r, n = b.getBoundingClientRect(), G = b.closest(GROUPE), l = sel.l; sel = null; if (!G || seul(G) !== b || calme() || !n.width) return false;
+  if (!sel) return false; if (now - sel.t > 700) { sel = null; return false; } const G = sel.G.isConnected ? sel.G : jumeau(sel)?.closest(GROUPE), b = G && seul(G); if (!b || b === sel.v) return true; const r = sel.r, n = b.getBoundingClientRect(), l = sel.l; sel = null; if (calme() || !n.width || (Math.abs(n.left - r.left) < 2 && Math.abs(n.top - r.top) < 2)) return false;
   if (!gl.isConnected) document.body.append(gl); gl.className = l ? 'plat' : ''; gl.style.cssText = `left:${n.left}px;top:${n.top}px;width:${n.width}px;height:${n.height}px`; for (const x of gl.getAnimations()) x.cancel();
   const dx = r.left - n.left, dy = r.top - n.top, sx = r.width / n.width, sy = r.height / n.height; gl.animate([{ transform: `translate3d(${dx}px,${dy}px,0) scale(${sx},${sy})`, opacity: 1 }, { transform: `translate3d(${-dx * 0.05}px,${-dy * 0.05}px,0) scale(${Math.min(1.2, 1 + Math.abs(dx) / 900)},1)`, opacity: 1, offset: 0.62 }, { transform: 'none', opacity: 1, offset: 0.8 }, { transform: 'none', opacity: 0 }], { duration: 400, easing: 'cubic-bezier(.3,.6,.25,1)', fill: 'both' }); return false;
 }
@@ -196,70 +205,79 @@ function lacher(a) { if (!prise || prise.a !== a) return; const v = prise.vif; p
 
 /* ---------- 8. Pavé : le chiffre tombe avec son poids ---------- */
 let avantTxt = ''; const FE = Array.from({ length: 4 }, () => { const e = document.createElement('v-e'); e.setAttribute('aria-hidden', 'true'); return e; }); let ife = 0;
-const sortie = () => $('.saisie output', racine());
+// Le chiffre posé est un <n-c> : du contenu, que morphe.js remplace comme le reste.
+const sortie = () => $('.saisie output', racine()) || $('.mac-c.actif b', racine());
 function avantTouche() { avantTxt = sortie()?.textContent || ''; }
 function apresTouche(b) {
-  const o = sortie(); if (!o) return; const t = o.textContent, eff = b.dataset.k === 'eff', S0 = o.closest('.saisie');
-  if (o.firstElementChild) { /* zéro grisé : rien à faire tomber */ } else if (b.dataset.por || (!eff && t.length && t !== avantTxt)) { const n = b.dataset.por ? 0 : t.length - 1, c = document.createElement('v-n'); c.textContent = t.slice(n); o.textContent = t.slice(0, n); o.append(c);
+  const o = sortie(); if (!o) return; const t = o.textContent, eff = b.dataset.k === 'eff', S0 = o.closest('.saisie,.mac-c');
+  if (o.firstElementChild || S0.matches('.vide')) { /* zéro grisé : rien à faire tomber */ } else if (b.dataset.por || (!eff && t.length && t !== avantTxt)) { const n = b.dataset.por ? 0 : t.length - 1, c = document.createElement('n-c'); c.textContent = t.slice(n); o.textContent = t.slice(0, n); o.append(c);
     c.animate(calme() ? [{ opacity: 0.4 }, { opacity: 1 }] : [{ transform: 'translateY(-34%) scale(1.75)', opacity: 0.75 }, { transform: 'translateY(4%) scale(.93)', opacity: 1, offset: 0.45 }, { transform: 'translateY(-2%) scale(1.03)', offset: 0.72 }, { transform: 'none' }], { duration: 270, easing: 'cubic-bezier(.4,.1,.5,1)' }); }
-  if (eff && avantTxt.length > t.length && !calme() && !o.firstElementChild) { const f = FE[ife++ % FE.length], r = o.getBoundingClientRect(), p = S0.getBoundingClientRect(); for (const a of f.getAnimations()) a.cancel(); f.textContent = avantTxt.slice(-1); f.style.left = `${r.right - p.left - 4}px`; S0.append(f); f.animate([{ transform: 'translateY(4px) rotate(4deg)', opacity: 0.9 }, { transform: 'translateY(70px) rotate(38deg) scale(.7)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.9,.6)' }).onfinish = () => f.remove(); }
+  if (eff && avantTxt.length && (avantTxt.length > t.length || S0.matches('.vide')) && !calme()) { const f = FE[ife++ % FE.length], r = o.getBoundingClientRect(), p = S0.getBoundingClientRect(); for (const a of f.getAnimations()) a.cancel(); f.textContent = avantTxt.slice(-1); f.style.fontSize = getComputedStyle(o).fontSize; f.style.left = `${r.right - p.left - 4}px`; S0.append(f); f.animate([{ transform: 'translateY(4px) rotate(4deg)', opacity: 0.9 }, { transform: 'translateY(70px) rotate(38deg) scale(.7)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.4,0,.9,.6)' }).onfinish = () => f.remove(); }
   else if (!eff && t === avantTxt && !b.dataset.por && !calme()) { sentir('butee'); o.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 160 }); }
-  if (!calme()) { S0.animate([{ transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 220, delay: 110, easing: 'cubic-bezier(.2,.8,.3,1)' }); } portionVive(true); reveiller();
+  if (!calme()) { S0.animate([{ transform: 'translateY(3px)' }, { transform: 'none' }], { duration: 220, delay: 110, easing: 'cubic-bezier(.2,.8,.3,1)' }); } reveiller();
 }
 
-/* ---------- 9. Repas : les totaux du jour se remplissent pendant la saisie ---------- */
-const jourRepas = () => (app.ecran === 'manger' && $('.e-manger .type-l')?.dataset.a?.slice(8)) || cle(), totalJour = (d) => somme(S.entrees.filter((x) => x.d === d));
-const PV = new Map(); // dernière position des petites barres : elles repartent d'où elles étaient, même si l'écran a été réécrit
-const barre = (cl, e, c, q) => `<v-j class="${cl}"><v-a style="transform:scaleX(${e})"></v-a><v-b style="transform:translateX(${(e * 100).toFixed(2)}%) scaleX(${c})"></v-b>${q ? '<v-z></v-z>' : ''}</v-j>`;
-let RK = null, KEL = null;
-function garnirPortion(f) {
-  const d = $('.direct', f), ok = $('[data-a=portion-ok]', f); if (!d || !ok || $('.v-jour', f) || sansCal() || !/\d+.*kcal/.test(ok.textContent)) return; const j = jourRepas(), c = cibleDu(j); if (!c?.kcal) return;
-  const e = document.createElement('div'); e.className = 'v-jour'; e.innerHTML = `<span>Total du jour</span><b><v-x></v-x><small> / ${nb(c.kcal)} kcal</small></b>${barre('grand', 0, 0, true)}`; d.before(e); e.dataset.base = totalJour(j)[0]; e.dataset.max = c.kcal; KEL = e; PV.clear(); RK = null; portionVive(false);
-}
-function portionVive(anime) {
-  const e = KEL; if (!e?.isConnected) return; const f = e.closest('.feuille'), ok = $('[data-a=portion-ok]', f), k = lireNb((ok.textContent.match(/([\d\s\u00a0\u202f]+)kcal/) || [])[1] || '0') || 0, b0 = +e.dataset.base, max = +e.dataset.max * 1.25, a = borne(b0 / max), p = borne(k / max, 0, 1 - a), x = $('v-x', e);
-  $('v-a', e).style.transform = `scaleX(${a})`; glisserBarre($('v-b', e), 'k', a, p, anime); e.classList.toggle('plein', (b0 + k) / +e.dataset.max > 1.05);
-  if (!RK) RK = ressort(b0 + k, (v) => { if (KEL) $('v-x', KEL).textContent = nb(v); }, { k: 380, c: 34 }).saut(b0 + k); else RK.vers(b0 + k); if (!x.textContent) x.textContent = nb(b0 + k);
-  const c = cibleDu(jourRepas()), T = totalJour(jourRepas()), C = [c.prot, c.glu, c.lip, c.fib]; $$('.direct .macros > div', f).forEach((q, i) => { const v = lireNb(q.querySelector('b')?.firstChild?.textContent || ''); if (!Number.isFinite(v) || !C[i]) return; const a1 = borne(T[i + 1] / C[i]), p1 = borne(v / C[i], 0, 1 - a1); q.insertAdjacentHTML('beforeend', barre(i ? '' : 'froid', a1, p1)); glisserBarre(q.querySelector('v-b'), i, a1, p1, anime); if (anime && !calme()) q.querySelector('b').animate([{ transform: 'translateY(-7px) scale(1.12)', opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.2)' }); });
-}
-function glisserBarre(el, id, a, p, anime) { const v = PV.get(id) || 0, t = (q) => `translateX(${(a * 100).toFixed(2)}%) scaleX(${q})`; el.style.transform = t(p); PV.set(id, p); if (!calme()) el.animate([{ transform: t(v + (anime ? (p - v) * 0.25 : 0)) }, { transform: t(p + (p - v) * 0.1), offset: 0.6 }, { transform: t(p) }], { duration: anime ? 300 : 620, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
-// Liste d'ajout : le total du jour reste sous les yeux, et chaque aliment s'y verse.
-let TOT = null, RT = null;
-function garnirAjout(f) { const t = $('.ftete', f); if (!t || !$('#cherche', f) || $('.v-total', t) || sansCal()) return; const c = cibleDu(jourRepas()); if (!c?.kcal) return; const e = document.createElement('div'); e.className = 'v-total'; e.innerHTML = `<b></b><small> / ${nb(c.kcal)} kcal</small>${barre('', 0, 0)}`; t.lastElementChild.before(e); TOT = e; const k = totalJour(jourRepas())[0], m = c.kcal, b = $('b', e), j = $('v-a', e); RT = ressort(k, (v) => { b.textContent = nb(v); j.style.transform = `scaleX(${borne(v / m)})`; }, NET).saut(k); }
-new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('feuille')) { for (const t of TR) if (t.vif) { t.tenu = false; t.tr = Math.min(t.tr || 1e15, performance.now() - 210); } garnirPortion(n); garnirAjout(n); } }).observe(document.body, { childList: true });
+/* ---------- 9. Repas : les effets se posent sur le graphique à cinq colonnes (vues.js), seul affichage en direct ----------
+   Chaque chiffre fait sauter la valeur et passer une lumière dans sa colonne. Une cible franchie sonne et lance des éclats, une fois. */
+const jourRepas = () => (app.ecran === 'manger' && $('.e-manger .type-l')?.dataset.a?.slice(8)) || cle(), LUM = ['blanc', 'froid', 'blanc', 'blanc', 'blanc']; let franchi = 0;
+function lueurColonne(q) { const t = $('.mv-t', q); t?.animate(calme() ? [{ opacity: 0.9 }, { opacity: 0 }] : [{ opacity: 1, transform: 'translateY(55%)' }, { opacity: 0, transform: 'translateY(-70%)' }], { duration: 460, easing: 'cubic-bezier(.2,.7,.3,1)', pseudoElement: '::before' }); }
+document.addEventListener('macros', (ev) => {
+  const el = ev.target, { tot, plus, cible, av } = ev.detail; if (!av || !el.isConnected || (el.closest('.ecran') && (el.closest('.sort') || $('.feuille:not(.part)')))) return; const Q = el.querySelectorAll('.mv-c'), hauts = [];
+  for (let i = 0; i < 5; i++) { const s0 = (av.tot[i] || 0) + (av.plus[i] || 0), s1 = (tot[i] || 0) + (plus[i] || 0), pose = (av.plus[i] || 0) > 0 && !(plus[i] > 0) && s1 >= s0 - 0.001; if (Math.abs(s1 - s0) < 0.001 && !pose) continue; lueurColonne(Q[i]);
+    if (!calme()) $('b', Q[i]).animate([{ transform: 'translateY(-9px) scale(1.24)' }, { transform: 'translateY(1px) scale(.97)', offset: 0.55 }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.4,.1,.5,1)' }); if (cible[i] > 0 && s0 < cible[i] && s1 >= cible[i]) hauts.push(i); }
+  const now = performance.now(); if (!hauts.length || now - franchi < 1200) return; franchi = now; sentir('chaud'); if (calme()) return; for (const i of hauts) { const r = $('.mv-t', Q[i]).getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) continue; bande(r.top, r.height); for (let k = 0; k < 7; k++) eclat(r.left + r.width / 2, r.top + r.height * 0.2, (Math.random() - 0.5) * 220, -110 - Math.random() * 170, 0.42, LUM[i]); } reveiller();
+});
+// Liste d'ajout : le même graphique, réduit, dans l'en-tête. Chaque aliment ajouté s'y verse.
+let TOT = null, volTot = 0;
+function garnirAjout(f) { const t = $('.ftete', f); if (!t || !$('#cherche', f) || $('.v-total', t) || sansCal()) return; const e = document.createElement('div'); e.className = 'v-total'; t.lastElementChild.before(e); TOT = { e, d: jourRepas(), v: new Macros(e, { petit: true }) }; majAjout(); }
+function majAjout() { if (!TOT) return; if (!TOT.e.isConnected) { TOT = null; return; } const c = cibleDu(TOT.d); TOT.v.maj({ tot: totalJour(TOT.d), cible: [c.kcal, c.prot, c.glu, c.lip, c.fib] }); }
+// Après une écriture, un retrait ou une annulation. Si une valeur est en vol vers l'en-tête, c'est elle qui le met à jour en arrivant.
+addEventListener('ergol-maj', () => { if (TOT) setTimeout(() => { if (performance.now() > volTot) majAjout(); }, 70); });
+new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('feuille')) { for (const t of TR) if (t.vif) { t.tenu = false; t.tr = Math.min(t.tr || 1e15, performance.now() - 210); } garnirAjout(n); } }).observe(document.body, { childList: true });
 
 /* ---------- 10. L'énergie voyage : de la valeur vers le corps, l'arc ou le total ---------- */
 const VO = Array.from({ length: 5 }, () => { const x = document.createElement('v-f'), y = document.createElement('v-i'); x.setAttribute('aria-hidden', 'true'); x.append(y); return { x, y }; }), ON = Array.from({ length: 3 }, () => { const e = document.createElement('v-o'); e.setAttribute('aria-hidden', 'true'); return e; }); let ivo = 0, ion = 0;
 function onde(x, y, l) { if (calme()) return; const o = ON[ion++ % ON.length]; if (!o.isConnected) document.body.append(o); o.className = `v-${l}`; o.style.left = `${x}px`; o.style.top = `${y}px`; for (const a of o.getAnimations()) a.cancel(); o.animate([{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 480, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }); }
-function voler(txt, de, vers, l, arrive, retard = 0) {
+function voler(txt, de, vers, l, arrive, retard = 0, enfin = null) {
   if (!vers || !de) { arrive?.(); return; } if (calme()) { arrive?.(); return; } const v = VO[ivo++ % VO.length], x0 = de.left + de.width / 2, y0 = de.top + de.height / 2, x1 = vers.left + vers.width / 2, y1 = vers.top + vers.height / 2, ms = 300 + Math.min(120, Math.hypot(x1 - x0, y1 - y0) / 6);
   if (!v.x.isConnected) document.body.append(v.x); v.y.textContent = txt; v.y.className = `v-${l}`; for (const a of [...v.x.getAnimations(), ...v.y.getAnimations()]) a.cancel(); const o = { duration: ms, delay: retard, fill: 'both' };
   v.x.animate([{ transform: `translate3d(${x0}px,0,0)` }, { transform: `translate3d(${x1}px,0,0)` }], { ...o, easing: 'cubic-bezier(.5,0,.9,.7)' });
-  v.y.animate([{ transform: `translate3d(-50%,${y0}px,0) scale(1.15)`, opacity: 1 }, { transform: `translate3d(-50%,${y0 + (y1 - y0) * 0.72}px,0) scale(.95)`, opacity: 1, offset: 0.6 }, { transform: `translate3d(-50%,${y1}px,0) scale(.35)`, opacity: 0.9 }], { ...o, easing: 'cubic-bezier(.2,.6,.5,1)' }).onfinish = () => { v.x.remove(); onde(x1, y1, l); sentir('arrive'); arrive?.(); };
+  v.y.animate([{ transform: `translate3d(-50%,${y0}px,0) scale(1.15)`, opacity: 1 }, { transform: `translate3d(-50%,${y0 + (y1 - y0) * 0.72}px,0) scale(.95)`, opacity: 1, offset: 0.6 }, { transform: `translate3d(-50%,${y1}px,0) scale(.35)`, opacity: 0.9 }], { ...o, easing: 'cubic-bezier(.2,.6,.5,1)' }).onfinish = () => { v.x.remove(); const q = enfin?.(); onde(q ? q.x + 5 : x1, q ? q.y + 5 : y1, l); sentir('arrive'); arrive?.(); };
 }
+// Où est ce muscle à l'écran? futur : la caméra bouge encore, on vise la place qu'elle aura à l'arrivée. cote : 1 ou -1, pour les muscles doubles.
+const lu = (x, futur) => (futur ? x.v * 0.15 + x.cible * 0.85 : x.v);
+function placeMuscle(C, zones, cote = 1, futur = false) { const c = C?.g?.centre, z = zones.map((m) => ZONES.indexOf(m)).filter((i) => i > 0); if (!c || !z.length || C.panne) return null; const r = C.cv.getBoundingClientRect(), k = r.height / lu(C.vue.h, futur), a = Math.cos(lu(C.yaw, futur)), s = Math.sin(lu(C.yaw, futur)); let X = 0, Y = 0, Z = 0; for (const i of z) { X += (c[i * 3] * cote) / z.length; Y += c[i * 3 + 1] / z.length; Z += c[i * 3 + 2] / z.length; }
+  return new DOMRect(borne(r.left + r.width / 2 + (X * a + Z * s - lu(C.vue.x, futur)) * k, 24, innerWidth - 24) - 5, borne(r.top + r.height / 2 - (Y - lu(C.vue.y, futur)) * k, 60, innerHeight - 90) - 5, 10, 10); }
+const visesDe = (x) => { const v = (l) => (l || []).filter((m) => ZONES.includes(m)), p = v(D.exo?.[x]?.muscles_principaux); return p.length ? p : v(D.exo?.[x]?.muscles_secondaires); };
 const nbSer = () => S.actif?.exos.reduce((a, f) => a + f.s.length, 0) ?? -1;
-let guet = null, origine = null;
+let guet = null, origine = null; const joursEntrees = (d) => totalJour(d)[0];
 function noterValeur(b) {
   const f = b.closest('.feuille'); if (b.matches('.val,.ligne-champ,[data-a=peser]')) origine = { b, q: signe(b), f };
   const vals = b.dataset.a === 'serie' ? $$('.mission .couche:not(.sort) .val').map((v) => ({ t: v.querySelector('.rl')?.textContent + (v.dataset.val === 'kg' ? ` ${v.querySelector('small').textContent}` : ' rép.'), r: v.getBoundingClientRect() })) : null, ok = b.dataset.a === 'pave-ok';
-  guet = { t: performance.now(), n: nbSer(), e: S.entrees.length, r: b.getBoundingClientRect(), vals, saisie: ok ? { t: sortie()?.textContent, r: sortie()?.getBoundingClientRect(), f } : null };
+  const dj = f && TOT?.e.isConnected ? TOT.d : jourRepas(); guet = { t: performance.now(), n: nbSer(), e: S.entrees.length, l: S.entrees, d: dj, k: S.entrees.length ? joursEntrees(dj) : 0, zones: vals ? visesDe(S.actif?.plan[S.actif.i]?.x) : null, r: b.getBoundingClientRect(), vals, saisie: ok ? { t: sortie()?.textContent, r: sortie()?.getBoundingClientRect(), f } : null };
 }
 const rectDe = (q) => { const e = typeof q === 'string' ? $(q) : q, r = e?.getBoundingClientRect(); return r?.width && r.bottom > 0 && r.top < innerHeight ? r : null; };
 function guetter(now) {
   const w = guet; if (!w) return false; if (now - w.t > 1500) { guet = null; return false; }
-  if (w.vals && nbSer() > w.n) { guet = null; const r = rectDe('.m-corps canvas'), der = S.actif?.exos.flatMap((f) => f.s).reduce((x, y) => (x && x.t > y.t ? x : y), null), l = der?.pr ? 'or' : 'feu'; if (r) { const c = new DOMRect(r.left + r.width * 0.5, r.top + Math.min(r.height * 0.36, 190), 10, 10); w.vals.forEach((v, i) => voler(v.t, v.r, c, l, null, i * 45)); } return false; }
-  if (S.entrees.length > w.e) { guet = null; const N = S.entrees.slice(w.e - S.entrees.length), k = somme(N)[0], t = sansCal() ? '+1' : `+${nb(k)}`, F = $$('.feuille:not(.part)').find((q) => $('.v-total', q)); setTimeout(() => { const tot = totalJour(jourRepas())[0]; if (F && TOT?.isConnected) voler(t, w.r, rectDe(TOT), 'froid', () => { RT?.vers(tot); if (!calme()) TOT?.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' }); }); else voler(t, w.r, rectDe('.ecran:not(.sort) .lect.g') || rectDe('.ecran:not(.sort) .gros-chiffre b'), 'froid', () => { accueil.pulser('en', 1.6); accueil.pulser('pr', 1.6); }); }, 0); return false; }
-  if (w.saisie?.f && (w.saisie.f.classList.contains('part') || !w.saisie.f.isConnected)) { guet = null; const s = w.saisie, o = origine; requestAnimationFrame(() => { const e = o && (jumeau(o) || null), c = e?.dataset.a === 'peser' ? rectDe('.ecran:not(.sort) .g-val b') || rectDe('.ecran:not(.sort) .tendance') : rectDe(e?.querySelector('b,.rl')); if (c && s.t) voler(s.t, s.r, c, 'blanc', () => { if (e?.isConnected && !calme()) (e.querySelector('b,.rl') || e).animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); }); }); return false; }
+  if (w.vals && nbSer() > w.n) { guet = null; const r = rectDe('.m-corps canvas'), der = S.actif?.exos.flatMap((f) => f.s).reduce((x, y) => (x && x.t > y.t ? x : y), null), l = der?.pr ? 'or' : 'feu'; if (r) { const C = bouger.vue3d(), seul = new DOMRect(r.left + r.width * 0.5, r.top + Math.min(r.height * 0.36, 190), 10, 10); w.vals.forEach((v, i) => { const cote = i % 2 ? 1 : -1; voler(v.t, v.r, placeMuscle(C, w.zones, cote, true) || seul, l, null, i * 45, () => placeMuscle(C, w.zones, cote)); }); } return false; }
+  if (S.entrees.length > w.e || S.entrees !== w.l) {
+    guet = null; const k = joursEntrees(w.d) - w.k; if (sansCal() ? S.entrees.length <= w.e : k <= 0) return false; const t = sansCal() ? '+1' : `+${nb(k)}`, F = TOT?.e.isConnected && !TOT.e.closest('.part') ? TOT : null; if (F) { if (F.d === w.d && !calme()) volTot = now + 520; setTimeout(majAjout, 640); // filet : même si le vol est interrompu, le graphique dit vrai
+     
+      voler(t, w.r, rectDe($('.mv-kcal .mv-t', F.e)), 'froid', () => { volTot = 0; majAjout(); }); return false; }
+    requestAnimationFrame(() => { const col = $('.ecran:not(.sort) .mv-kcal'), dest = rectDe($('.mv-t', col || document.createElement('i'))) || rectDe('.ecran:not(.sort) .lect.g'); voler(t, w.r, dest, 'froid', () => { if (col?.isConnected) lueurColonne(col); accueil.pulser('en', 1.6); accueil.pulser('pr', 1.6); }); }); return false;
+  }
+  if (w.saisie?.f && (w.saisie.f.classList.contains('part') || !w.saisie.f.isConnected)) { guet = null; const s = w.saisie, o = origine; requestAnimationFrame(() => { const e = o && (jumeau(o) || null), c = e?.dataset.a === 'peser' ? null : rectDe(e?.querySelector('b,.rl')); // pesée : la courbe s'ouvre et son point tombe, voir « posee »
+      if (c && s.t) voler(s.t, s.r, c, 'blanc', () => { if (e?.isConnected && !calme()) (e.querySelector('b,.rl') || e).animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); }); }); return false; }
   return true;
 }
 
 /* ---------- 11. Le corps : il se tourne vers le doigt et une onde part du muscle touché ---------- */
-function zoneProche(C, x, y) { const c = C.g?.centre; if (!c) return null; const r = C.cv.getBoundingClientRect(), k = r.height / C.vue.h.v, a = Math.cos(C.yaw.v), s = Math.sin(C.yaw.v); let m = 0, d0 = 1e9; for (let i = 1; i * 3 + 2 < c.length; i++) { const X = c[i * 3], Z = c[i * 3 + 2]; if (Z * a - X * s < -0.03) continue; const px = r.left + r.width / 2 + (X * a + Z * s - C.vue.x.v) * k, py = r.top + r.height / 2 - (c[i * 3 + 1] - C.vue.y.v) * k, d = Math.hypot(px - x, py - y); if (d < d0) { d0 = d; m = i; } } return m && d0 < 90 ? m : null; }
+function zoneProche(C, x, y) { const c = C.g?.centre; if (!c) return null; const r = C.cv.getBoundingClientRect(), k = r.height / C.vue.h.v, a = Math.cos(C.yaw.v), s = Math.sin(C.yaw.v); let m = 0, d0 = 1e9; for (let i = 1; i * 3 + 2 < c.length; i++) { const X = c[i * 3], Z = c[i * 3 + 2]; for (let q = -1; q < 2; q += 2) { if (Z * a - q * X * s < -0.03) continue; const px = r.left + r.width / 2 + (q * X * a + Z * s - C.vue.x.v) * k, py = r.top + r.height / 2 - (c[i * 3 + 1] - C.vue.y.v) * k, d = Math.hypot(px - x, py - y); if (d < d0) { d0 = d; m = i; } } } return m && d0 < 90 ? m : null; }
 let corpsPris = null;
 function toucherCorps(ev, cvs) {
   const C = [bouger.vue3d(), accueil.vue3d()].find((c) => c?.cv === cvs); if (!C || C.panne) return; const r = cvs.getBoundingClientRect(), u = (ev.clientX - r.left) / r.width, i = zoneProche(C, ev.clientX, ev.clientY);
   if (!i && cvs.matches('.gl')) { if (u < 0.24) { onde(ev.clientX, ev.clientY, 'blanc'); accueil.pulser('en', 2.4); vibrerArc('.lect.g'); return; } if (u > 0.76) { onde(ev.clientX, ev.clientY, 'froid'); accueil.pulser('pr', 2.4); vibrerArc('.lect.d'); return; } }
-  sentir('doux'); if (!i) return; onde(ev.clientX, ev.clientY, C.act?.[i] > 0.4 ? 'feu' : 'froid'); if (calme()) return; import('./corps.js').then((m) => C.choquer([m.ZONES[i]], 0.75, 620, 0.62));
+  sentir('doux'); if (!i) return; onde(ev.clientX, ev.clientY, C.act?.[i] > 0.4 ? 'feu' : 'froid'); if (calme()) return; C.choquer([ZONES[i]], 0.75, 620, 0.62);
   const y0 = C.yaw.cible, p = borne(u * 2 - 1, -1, 1); C.yaw.vers(y0 + p * 0.3); C.pit.vers(borne((ev.clientY - r.top) / r.height - 0.5, -0.5, 0.5) * 0.16); corpsPris = { C, y0, c: C.yaw.cible };
 }
 const vibrerArc = (q) => { sentir('doux'); if (!calme()) $(`${q} b`)?.animate([{ transform: 'scale(1.16)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1.2)' }); };

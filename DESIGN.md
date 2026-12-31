@@ -36,7 +36,7 @@ Contraste sur noir : gris1 au-dessus de 9:1, gris2 au-dessus de 6:1.
 - Courbe de poids : ligne nette, tendance des 7 derniers jours; petits points, pesées; tireté, objectif. Un ancien objectif reste en tireté pâle pour le passé.
 
 ## Graphiques en direct : `js/vues.js`
-`new Macros(hote, { petit, id })`, puis `maj({ tot, plus, cible })` à chaque chiffre et `fondre()` à l'enregistrement. Rien n'est reconstruit : seuls des textes et des transformations changent. Chaque mise à jour envoie l'événement `macros` depuis `.mv`, avec ces trois tableaux dans `detail`; `col[i]` donne les éléments d'une colonne. `id` garde la dernière hauteur quand l'écran est redessiné. `new CourbePoids(hote, lire)` puis `donner(o)`; `neuf: true` joue la chute du point et l'allongement de la ligne (1,15 s).
+`new Macros(hote, { petit, id, jour })`, puis `maj({ tot, plus, cible })` à chaque chiffre et `fondre()` à l'enregistrement. Rien n'est reconstruit : seuls des textes et des transformations changent. Chaque mise à jour envoie l'événement `macros` depuis `.mv`, avec ces trois tableaux dans `detail`, plus `av`, l'état d'avant pour la même journée (`null` sinon); `col[i]` donne les éléments d'une colonne. `id` garde la dernière hauteur quand l'écran est redessiné. `new CourbePoids(hote, lire)` puis `donner(o)`; `neuf: true` joue la chute du point et l'allongement de la ligne (1,15 s).
 
 ## Repas venus d'ailleurs
 `js/lecture.js` lit texte, CSV et JSON. Un nombre n'est pris que s'il est rattaché à un nutriment nommé; le reste demeure vide. Rien ne s'enregistre avant l'écran « Vérifie avant d'ajouter ». Champs d'une entrée : `tot` portion entière, `kc` énergie calculée, `est` estimation, `ph` photo, `ac` à compléter. Les styles sont dans `css/suivi.css`.
@@ -93,11 +93,11 @@ Règle : la réponse part au contact (`pointerdown`), dans la première image, e
 
 - **Matière au repos.** Une lampe au-dessus de l'écran. Ce qui se touche est en relief, ce qui se règle est en creux, ce qui se lit est à plat. Le coin coupé du bouton principal est orange : c'est lui qui s'allume.
 - **Contact.** Le bouton s'enfonce et bascule vers le point touché, la lumière entre sous le doigt, deux têtes lumineuses font le tour du contour. **Relâchement** : le contour s'élargit et s'efface, des éclats sortent par le haut, le bouton dépasse sa place puis revient (430 ms). Orange pour l'action principale, blanc pour le reste, bleu pour ce qui s'ajoute, or pour le record.
-- **Choix.** La lumière glisse de l'ancien au nouveau. **Valeurs** : rouleau à crans (toucher, maintenir ou glisser, 14 px par cran), chiffre qui tombe, totaux du jour en direct, valeur qui vole vers le corps ou le total.
+- **Choix.** La lumière glisse de l'ancien au nouveau. **Valeurs** : rouleau à crans (toucher, maintenir ou glisser, 14 px par cran), chiffre qui tombe, valeur qui vole vers le muscle travaillé ou la colonne Énergie. Un seul affichage en direct par écran, le graphique à cinq colonnes : `vivant.js` écoute son événement `macros` et y pose ses effets. Une pesée qui touche la courbe envoie `posee`.
 - **Santé, malaise, suppression** : enfoncement et lumière, jamais d'éclats.
 - **Son et vibration.** Une seule table, en haut de `vivant.js`. Aucune vibration sous 14 ms. Les éléments qui défilent sonnent au toucher confirmé, pour ne pas vibrer pendant un défilement.
 - **Pavé.** Il agit au contact, comme un clavier. Le `click` qui suit est ignoré.
 - **Mouvement réduit.** Rien ne bouge; lumière, contour, couleur, son et vibration restent. Si c'est le téléphone qui le demande, un avis le dit une seule fois (`mvtDit`) et propose « Mouvement complet ».
 - **Coût.** Un canevas de 340 px de haut, partagé et caché au repos; une seule boucle, arrêtée dès que plus rien ne bouge.
-- `js/morphe.js` : `f.maj()` et `app.maj()` modifient l'écran sur place au lieu de le reconstruire. Conséquence : poser les écouteurs sur `f.el`, jamais sur un bouton après `maj()`, sinon ils s'additionnent.
+- `js/morphe.js` : `f.maj()` et `app.maj()` modifient l'écran sur place au lieu de le reconstruire. Conséquence : poser les écouteurs sur `f.el`, jamais sur un bouton après `maj()`, sinon ils s'additionnent. Un objet attaché à un hôte qui reste (graphique, observateur) se libère avec `detruire()` avant d'en créer un autre. Dans un bouton, chercher `$('b', bouton)` et non `firstElementChild` : pendant un toucher, le premier enfant est la lueur.
 - Un nouveau bouton réagit tout seul. Pour lui donner une matière, ajouter une ligne à `MAT`.

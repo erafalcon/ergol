@@ -29,7 +29,8 @@ function poser(sens) {
   relogerAvis();
 }
 app.aller = (id) => { if (!E[id]) return; if (S.profil && !semaine()) { assurer().then(() => app.aller(id)).catch(pasEcrit); return; } while (feuilleOuverte()) feuilleOuverte().fermer(); const a = ORDRE.indexOf(app.ecran), b = ORDRE.indexOf(id); if (a === b) { scrollTo({ top: 0, behavior: calme() ? 'auto' : 'smooth' }); return; } if (id === 'manger') manger.remettreAujourdhui(); app.ecran = id; poser(b > a ? 1 : -1); nav(); };
-app.maj = (sens) => { suivreCalme(); if (!vue) return; if (S.profil && !semaine()) { assurer().then(() => app.maj(sens)).catch(pasEcrit); return; } const m = E[app.ecran]; if (m.maj) { m.maj(vue); return; } const y = scrollY; if (sens && !calme()) { vue.innerHTML = m.rendu(); vue.animate([{ transform: `translate3d(${sens * 24}px,0,0)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: COURBE }); } else morpher(vue, m.rendu()); animer(vue); m.apres?.(vue); scrollTo(0, y); };
+app.maj = (sens) => { redessiner(sens); dispatchEvent(new Event('ergol-maj')); };
+const redessiner = (sens) => { suivreCalme(); if (!vue) return; if (S.profil && !semaine()) { assurer().then(() => app.maj(sens)).catch(pasEcrit); return; } const m = E[app.ecran]; if (m.maj) { m.maj(vue); return; } const y = scrollY; if (sens && !calme()) { vue.innerHTML = m.rendu(); vue.animate([{ transform: `translate3d(${sens * 24}px,0,0)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: COURBE }); } else morpher(vue, m.rendu()); animer(vue); m.apres?.(vue); scrollTo(0, y); };
 function nav() { for (const b of $$('nav [data-a]')) { const on = b.dataset.a === `aller:${app.ecran}`; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); } trait?.vers(ORDRE.indexOf(app.ecran)); }
 function monter() {
   racine.innerHTML = `${S.demo ? '<div class="demo" role="note"><span>Démo : données fictives</span><button data-a="demo-fin">Retirer</button></div>' : ''}<div class="pile-ecrans"></div><nav aria-label="Navigation"><i class="trait"></i>${ORDRE.map((k) => `<button data-a="aller:${k}">${ic(k)}<span>${NOMS[k]}</span></button>`).join('')}</nav>`; document.body.classList.toggle('mode-demo', S.demo);
@@ -37,7 +38,9 @@ function monter() {
 }
 agir({ aller: (id) => app.aller(id), 'fermer-feuille': () => feuilleOuverte()?.fermer(), 'relancer': () => location.reload() });
 document.addEventListener('ergol', (v) => ACT[v.detail]?.());
-document.addEventListener('click', (v) => { const t = v.target.closest('[data-a]'); if (!t || t.disabled) return; const [a, ...r] = t.dataset.a.split(':'); if (!ACT[a]) return; if (t.closest('nav')) retour('cran'); else if (!['rapide', 'copier-hier'].includes(a)) retour('touche'); ACT[a](r.join(':'), t); });
+// Deux touches avant la fin de l'écriture ne notent pas deux fois la même chose : le bouton survit maintenant à la mise à jour.
+const UNIQUE = new Set(['copier-hier', 'rapide', 'complete', 'bonus']);
+document.addEventListener('click', (v) => { const t = v.target.closest('[data-a]'); if (!t || t.disabled) return; const [a, ...r] = t.dataset.a.split(':'); if (!ACT[a]) return; if (UNIQUE.has(a) && t.enCours) return; if (t.closest('nav')) retour('cran'); else if (!['rapide', 'copier-hier'].includes(a)) retour('touche'); const q = ACT[a](r.join(':'), t); if (UNIQUE.has(a) && q?.finally) { t.enCours = true; const fin = () => { t.enCours = false; }; q.then(fin, fin); } });
 setInterval(() => { for (const n of $$('[data-chrono]')) n.textContent = chrono((Date.now() - n.dataset.chrono) / 1000); }, 1000);
 // Minuit passé, même si l'app est restée ouverte : la nouvelle journée est prête et l'écran suit.
 let jour = cle(); const nouveauJour = () => { if (!vue || jour === cle()) return; jour = cle(); assurer().then(() => app.maj()).catch(pasEcrit); }; setInterval(nouveauJour, 1000);

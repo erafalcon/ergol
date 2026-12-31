@@ -8,8 +8,10 @@ export const deKg = (kg, u) => (u === 'lb' ? kg / LB : kg);
 
 /* ---------- Nourriture ---------- */
 // p (pour 100 g) et résultat : [kcal, protéines, glucides, lipides, fibres]. null = non mesuré à la source.
-export const macros = (p100, g) => p100.map((v) => (v == null ? 0 : (v * g) / 100));
-export const somme = (entrees) => entrees.reduce((s, e) => macros(e.p, e.g).map((v, i) => v + s[i]), [0, 0, 0, 0, 0]);
+// Arrondi au millionième : 42,5 g gardés « pour 100 g » puis relus redonnent 42,5, pas 42,499999. Sans ça, l'affichage pouvait bouger d'une unité.
+export const net = (v) => Math.round(v * 1e6) / 1e6;
+export const macros = (p100, g) => p100.map((v) => (v == null ? 0 : net((v * g) / 100)));
+export const somme = (entrees) => entrees.reduce((s, e) => macros(e.p, e.g).map((v, i) => net(v + s[i])), [0, 0, 0, 0, 0]);
 
 export const age = (naissance, an = new Date().getFullYear()) => an - naissance;
 
