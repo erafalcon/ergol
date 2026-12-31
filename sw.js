@@ -1,5 +1,5 @@
 // Hors ligne : tout est mis en cache à l'installation. Une nouvelle version attend l'accord de la personne.
-const VERSION = 'ergol-9';
+const VERSION = 'ergol-10';
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'css/jetons.css', 'css/ergol.css', 'css/suivi.css', 'css/vivant.css', 'css/drive.css', 'fonts/ergol-din-400.woff2', 'fonts/ergol-din-700.woff2', 'icons/torse-192.png',
   ...['main', 'app', 'store', 'db', 'dates', 'calc', 'sauvegarde', 'entrainement', 'nutrition', 'motivation', 'coach', 'gestes', 'migration', 'fx', 'morphe', 'pile', 'vivant', 'ui', 'corps', 'hud', 'graphe', 'recherche', 'lecture', 'photos', 'poids', 'vues', 'codebarre', 'demo', 'drive', 'ecrans/accueil', 'ecrans/manger', 'ecrans/macros', 'ecrans/photo', 'ecrans/pesee', 'ecrans/bouger', 'ecrans/progres', 'ecrans/niveau', 'ecrans/plan', 'ecrans/sources', 'ecrans/drive', 'ecrans/reglages'].map((f) => `js/${f}.js`),
   ...['exercices.json', 'programmes.json', 'regles.json', 'courants.json', 'repas-modeles.json', 'muscles.json', 'sources.json', 'foods.json', 'corps.bin'].map((f) => `data/${f}`)];
