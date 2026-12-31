@@ -1,0 +1,78 @@
+# Système de design d'Ergol
+
+Un ergol est une matière qui propulse une fusée. Ici, c'est la nourriture. Le corps est le véhicule, l'entraînement est la mise à feu.
+
+Lancer : `python3 -m http.server 8080` dans ce dossier, puis http://localhost:8080. Tests : `npm test`.
+
+## Jetons
+Tout est dans `css/jetons.css` : couleurs, 8 espaces (multiples de 4), 7 tailles de texte, 3 courbes, 3 durées, 1 coupe.
+
+| Couleur | Sens unique |
+|---|---|
+| Blanc `#f5f7f8` | Information, action, énergie |
+| Froid `#7cc7ff` | Acquis : muscles faits, protéines, force |
+| Feu `#ff6a2b` | Effort : muscle visé, jour d'entraînement, volume |
+| Or `#f7b538` | Record, niveau, médaille, corps complet |
+| Erreur `#ff7a70` | Erreur et suppression, toujours avec du texte |
+
+À 100 %, tout le corps s'illumine, en bleu comme en or : muscles, tibias et cou à pleine force; tête, mains, pieds et bassin plus discrets (`EC`, 0,42). L'or est un métal, pas une lumière : reflets nets, jointures sombres, visage en bronze foncé. C'est ce qui l'éloigne de la peau. Il ne se fond jamais avec le bleu : un front monte des pieds à la tête, et redescend le lundi.
+
+Contraste sur noir : gris1 au-dessus de 9:1, gris2 au-dessus de 6:1.
+
+## Ce que veut dire chaque graduation
+- Arc gauche de l'accueil : énergie du jour, pleine échelle à 125 % de la cible. Les deux crochets bornent 95 et 105 %. Le trait en travers est la valeur du moment.
+- Arc droit : protéines. Une bobine vaut un dixième de la cible. Le crochet blanc en haut veut dire « cible atteinte ».
+- Socle : 19 segments, un par muscle. La longueur allumée est la part du corps allumée cette semaine.
+- Cadran de niveau : 40 traits, un quarantième du niveau chacun.
+- Compte à rebours : 30 traits, un dixième de seconde chacun.
+- Points de la semaine : rond plein, séance prévue et faite; carré, sport; losange gris, activité en plus, hors du compte.
+- Chronologie de séance : un point par série. Seuls l'exercice en cours et le suivant portent leur nom.
+- Énergie et protéines dans Progrès : une barre par jour sur 4 semaines, une par semaine au-delà. La bande grise va de 95 à 105 % de la cible.
+- Ruban de record : un trait par unité de poids, ou cinq si l'écart est grand. L'or est le poids gagné.
+
+## Composants et états
+- `.b` action principale, `.b2` secondaire, `.lien` tertiaire. États : pressé (réduction à 97 % et onde depuis le doigt), focus (cadre intérieur), désactivé (gris, sans biseau clair), chargement (barre qui balaie).
+- `.ib` icône seule, 48 px. Icônes : grille de 24, trait de 1,5, bouts droits.
+- `.puce` choix parmi plusieurs, `.onglets` vues d'un même sujet, `.bascule` oui ou non.
+- `.ligne` rangée de liste, `.ligne-champ` valeur à saisir au pavé.
+- Feuilles : montent du bas, se ferment en tirant, avec Échap ou le bouton Retour d'Android.
+- `.avis` : il se fait une place, il ne couvre jamais un titre ni une action. Feuille : sous le titre. Séance : à la place de la ligne de force estimée, ou sous le corps au repos. Accueil : à la place des tendances. Ailleurs : en haut, et la page descend. Il attend la fin d'une séquence plein écran et suit la personne si elle change d'écran. `.avis.err` dure 6 secondes.
+- `.sante` : consigne après un malaise ou un arrêt. Elle est seule avec son numéro d'appel : ni points, ni médaille, ni animation (`gagner(f, { sobre: true })`).
+- `.barre-action` : collée au bas de l'écran, mais dans le flux (`position: sticky`). Rien n'est `fixed` dans un `.ecran` : il glisse.
+- `fondre()` : tout contenu remplacé passe par un fondu croisé. Rien n'apparaît en une image.
+- Séance : cinq outils sous le bouton principal. « Malaise » ouvre l'arrêt en deux touches.
+- Vide, attente et erreur : `.rien`, `attente()`, `.erreur`. Chaque message dit quoi faire.
+
+## Mouvement
+`js/fx.js` : ressorts interruptibles (RAIDE, NET, AMPLE). Les écrans sont rangés côte à côte dans l'ordre de la barre du bas et glissent dans ce sens; changer d'avis repart de la position à l'écran. La séance monte par-dessus tout.
+
+**Règle de l'impact.** Une montée, puis un seul instant où l'onde, la couleur, le son, la vibration et le mot tombent ensemble. Dans le code, cet instant est un rappel (`impact`), jamais un délai choisi à l'oreille.
+
+| Moment | Montée | Impact | Suite |
+|---|---|---|---|
+| Série faite | aucune | tout de suite : point, son, vibration, onde courte depuis le muscle | cercle de repos en 420 ms, sans rien bloquer |
+| Meilleure série à cette charge | 160 ms | muscles en or, deux notes, chiffre à côté du corps | 1,7 s, « Passer » reste disponible |
+| Muscle allumé | 560 ms, l'énergie parcourt le muscle | onde sur tout le corps, accord, nom du muscle | la caméra recule après 2,3 s |
+| Record de force | le ruban monte vers la marque | à l'image du dépassement | 2,4 s, on peut passer |
+| Niveau | le cadran se remplit | les 40 traits se détachent et passent autour de toi | le cadran repart à la vraie part |
+| Corps complet | un arc bleu par muscle, puis tout le corps s'éveille | l'or monte des pieds à la tête en 450 ms | le corps finit son tour, puis reste en or jusqu'à dimanche soir |
+
+Deux records, jamais confondus : `pr: true` pour la force estimée (scène plein écran, une fois par exercice), `pr: 'reps'` pour plus de répétitions que jamais à la même charge. Ensuite, dans le même exercice : point doré et vibration seulement.
+
+Mouvement réduit (`html.calme`) : rien ne se déplace, tout se fond en 180 à 320 ms. Le corps est immobile, sa lumière change en douceur.
+
+## Corps : API de `js/corps.js`
+Un remplaçant doit garder : `ZONES`, `charger()`, `new Corps(canvas, { h, y, x, tournable, surTouche, dpr, auto })`, `chargement` (promesse), `pret`, `panne`, `gl`, `lumiere(L, anime)`, `viser(ids)`, `choisir(id)`, `acquerir(L, ids, ms, impact, force)`, `cadrer({ x, y, h })`, `tourner(dos)`, `dos`, `surTour`, `demarrer(ms, mi)`, `finir`, `image(L, dos, l, h)`, `rendre()`, `detruire()`. Aussi : `choquer(ids, force, ms, portee)` (onde seule), `dorer(0 ou 1, ms)` (tout le corps), `dorerZones(ids)` (un record), `lumiere(L, anime, monte)` (écart en ms des pieds à la tête, négatif dans l'autre sens). La scène « corps complet » écrit aussi `t`, `or`, `tours`, `main` et `vue.h.v`. Repère : mètres, milieu du corps à y = 0, taille 1,72.
+
+Ajouts de l'intégration : `front(i, dose)` et `part(i, u)`. La surface éclairée d'un muscle vaut sa dose, à 3 points près. Une seule vue active : l'accueil se cache pendant une séance ou une séquence, et chaque écran libère la sienne en partant.
+
+Coût : l'énergie n'est calculée que là où il y en a, le balayage du démarrage a son propre programme, le reflet disparaît quand le corps est éteint, le halo se limite à la colonne du corps. La densité descend si le téléphone peine et remonte après 600 images fluides; une remontée ratée double l'attente. En séance, le canevas garde sa taille : seule la caméra bouge. Une surface posée sur le corps ne doit pas être tout à fait opaque (`.tole`), sinon le navigateur peut mal recadrer le canevas.
+
+## Bande de la semaine
+Sept colonnes : la séance en haut, les glucides en barre et en grammes. Orange : gym ou sport. Gris : repos. Elle sert au démarrage, dans Séances et dans la fiche d'une journée. Sur l'accueil, rond = gym, carré = sport, losange gris = activité en plus, trait = repos.
+
+## Données et règles
+- `data/` : produit par `node tools/build-savoir.mjs DOSSIER_ENTRAINEMENT DOSSIER_NUTRITION`. Ne pas modifier à la main. `programmes.json` : une ligne par exercice, colonnes nommées dans `colonnes`.
+- `js/entrainement.js`, `nutrition.js`, `motivation.js`, `coach.js` : règles pures. `js/gestes.js` : effet des boutons. `js/store.js` : état et liens. `js/sauvegarde.js` : contrôle des fichiers restaurés.
+- `node tests/voir-simulation.mjs` montre 12 semaines pour huit personnes fictives. `tests/ecrans.mjs` : parcours dans un navigateur, à deux tailles de téléphone (Playwright requis, non livré).
+- Le « 1 » a deux largeurs : proportionnelle partout, fixe seulement où un chiffre change sur place (chronos, charge, pavé). Voir `font-variant-numeric` et `tools/ajouter-un.py`.

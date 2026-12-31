@@ -1,0 +1,279 @@
+{
+ "note": "Profils entièrement fictifs, pour tester l'implémentation des règles.",
+ "profils": [
+  {
+   "entree": {
+    "nom": "A assis, débutant",
+    "age": 45,
+    "sexe": "homme",
+    "taille": 182,
+    "poids": 98,
+    "quotidien": "assis",
+    "jours_gym": 3,
+    "jours_sport": 0,
+    "minutes": 60
+   },
+   "attendu": {
+    "drapeaux": [],
+    "repos": 1898,
+    "nap": 1.49,
+    "entretien": 2830,
+    "entretien_fourchette": [
+     2400,
+     3250
+    ],
+    "plancher": 1900,
+    "mode": "deficit",
+    "cible_kcal": 2400,
+    "poids_ref": 91.6,
+    "proteines_g": 165,
+    "proteines_zone": [
+     145,
+     200
+    ],
+    "lipides_g": 80,
+    "lipides_min_g": 55,
+    "glucides_g": 255,
+    "fibres_objectif_g": 38,
+    "glucides_jour": {
+     "gym": 275,
+     "sport": 325,
+     "repos": 240
+    },
+    "ecart_arrondi_semaine_g": 0
+   }
+  },
+  {
+   "entree": {
+    "nom": "B active, hockey",
+    "age": 27,
+    "sexe": "femme",
+    "taille": 168,
+    "poids": 66,
+    "quotidien": "mixte",
+    "jours_gym": 3,
+    "jours_sport": 2,
+    "minutes": 75
+   },
+   "attendu": {
+    "drapeaux": [],
+    "repos": 1414,
+    "nap": 1.69,
+    "entretien": 2390,
+    "entretien_fourchette": [
+     2030,
+     2740
+    ],
+    "plancher": 1420,
+    "mode": "deficit",
+    "cible_kcal": 2030,
+    "poids_ref": 66,
+    "proteines_g": 120,
+    "proteines_zone": [
+     105,
+     145
+    ],
+    "lipides_g": 70,
+    "lipides_min_g": 46,
+    "glucides_g": 230,
+    "fibres_objectif_g": 25,
+    "glucides_jour": {
+     "gym": 245,
+     "sport": 280,
+     "repos": 160
+    },
+    "ecart_arrondi_semaine_g": 5
+   }
+  },
+  {
+   "entree": {
+    "nom": "C petite, plancher",
+    "age": 66,
+    "sexe": "femme",
+    "taille": 150,
+    "poids": 47,
+    "quotidien": "assis",
+    "jours_gym": 0,
+    "jours_sport": 0
+   },
+   "attendu": {
+    "drapeaux": [],
+    "repos": 916,
+    "nap": 1.4,
+    "entretien": 1280,
+    "entretien_fourchette": [
+     1090,
+     1480
+    ],
+    "plancher": 1200,
+    "mode": "plancher",
+    "cible_kcal": 1200,
+    "poids_ref": 47,
+    "proteines_g": 85,
+    "proteines_zone": [
+     75,
+     105
+    ],
+    "lipides_g": 35,
+    "lipides_min_g": 29,
+    "glucides_g": 135,
+    "fibres_objectif_g": 25,
+    "glucides_jour": {
+     "gym": 135,
+     "sport": 135,
+     "repos": 135
+    },
+    "ecart_arrondi_semaine_g": 0
+   }
+  },
+  {
+   "entree": {
+    "nom": "D poids élevé, sexe non précisé",
+    "age": 39,
+    "sexe": "non_precise",
+    "taille": 172,
+    "poids": 135,
+    "quotidien": "assis",
+    "jours_gym": 2,
+    "jours_sport": 0,
+    "minutes": 45
+   },
+   "attendu": {
+    "drapeaux": [],
+    "repos": 2152,
+    "nap": 1.44,
+    "entretien": 3110,
+    "entretien_fourchette": [
+     2640,
+     3580
+    ],
+    "plancher": 2160,
+    "mode": "deficit",
+    "cible_kcal": 2640,
+    "poids_ref": 93.7,
+    "proteines_g": 170,
+    "proteines_zone": [
+     150,
+     205
+    ],
+    "lipides_g": 90,
+    "lipides_min_g": 59,
+    "glucides_g": 290,
+    "fibres_objectif_g": 30,
+    "glucides_jour": {
+     "gym": 310,
+     "sport": 360,
+     "repos": 285
+    },
+    "ecart_arrondi_semaine_g": 15
+   }
+  },
+  {
+   "entree": {
+    "nom": "E diabète traité",
+    "age": 58,
+    "sexe": "homme",
+    "taille": 176,
+    "poids": 91,
+    "quotidien": "debout",
+    "jours_gym": 2,
+    "jours_sport": 1,
+    "minutes": 60,
+    "drapeaux": [
+     "diabete_traite"
+    ]
+   },
+   "attendu": {
+    "drapeaux": [
+     "diabete_traite"
+    ],
+    "repos": 1725,
+    "nap": 1.69,
+    "entretien": 2920,
+    "entretien_fourchette": [
+     2480,
+     3350
+    ],
+    "plancher": 1730,
+    "mode": "maintien",
+    "cible_kcal": 2920,
+    "poids_ref": 85.5,
+    "proteines_g": 155,
+    "proteines_zone": [
+     135,
+     190
+    ],
+    "lipides_g": 95,
+    "lipides_min_g": 65,
+    "glucides_g": 360,
+    "fibres_objectif_g": 38,
+    "glucides_jour": {
+     "gym": 360,
+     "sport": 360,
+     "repos": 360
+    },
+    "ecart_arrondi_semaine_g": 0
+   }
+  },
+  {
+   "entree": {
+    "nom": "F mineur",
+    "age": 16,
+    "sexe": "homme",
+    "taille": 178,
+    "poids": 70,
+    "jours_gym": 3,
+    "jours_sport": 2
+   },
+   "attendu": {
+    "drapeaux": [
+     "moins_18"
+    ],
+    "cible_kcal": null
+   }
+  },
+  {
+   "entree": {
+    "nom": "G grande perte récente",
+    "age": 51,
+    "sexe": "femme",
+    "taille": 163,
+    "poids": 72,
+    "quotidien": "mixte",
+    "jours_gym": 3,
+    "jours_sport": 1,
+    "minutes": 60,
+    "grande_perte": true
+   },
+   "attendu": {
+    "drapeaux": [],
+    "repos": 1323,
+    "nap": 1.62,
+    "entretien": 2140,
+    "entretien_fourchette": [
+     1820,
+     2460
+    ],
+    "plancher": 1330,
+    "mode": "stabilisation",
+    "cible_kcal": 2040,
+    "poids_ref": 71.8,
+    "proteines_g": 130,
+    "proteines_zone": [
+     115,
+     160
+    ],
+    "lipides_g": 70,
+    "lipides_min_g": 46,
+    "glucides_g": 225,
+    "fibres_objectif_g": 25,
+    "glucides_jour": {
+     "gym": 240,
+     "sport": 280,
+     "repos": 195
+    },
+    "ecart_arrondi_semaine_g": 10
+   }
+  }
+ ]
+}

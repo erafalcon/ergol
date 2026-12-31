@@ -1,0 +1,225 @@
+{
+ "double_progression": [
+  {
+   "entree": {
+    "charge": 100,
+    "increment": 5,
+    "unite": "lb",
+    "reps_min": 8,
+    "reps_max": 12,
+    "rir": 2,
+    "reps": [
+     12,
+     12,
+     12
+    ]
+   },
+   "seuil_reps": 12,
+   "augmenter": true,
+   "prochaine_charge": 105
+  },
+  {
+   "entree": {
+    "charge": 20,
+    "increment": 5,
+    "unite": "lb",
+    "reps_min": 8,
+    "reps_max": 12,
+    "rir": 2,
+    "reps": [
+     12,
+     12,
+     12
+    ]
+   },
+   "seuil_reps": 18,
+   "augmenter": false,
+   "prochaine_charge": 20
+  },
+  {
+   "entree": {
+    "charge": 20,
+    "increment": 5,
+    "unite": "lb",
+    "reps_min": 8,
+    "reps_max": 12,
+    "rir": 2,
+    "reps": [
+     18,
+     18,
+     18
+    ]
+   },
+   "seuil_reps": 18,
+   "augmenter": true,
+   "prochaine_charge": 25
+  },
+  {
+   "entree": {
+    "charge": 40,
+    "increment": 2.5,
+    "unite": "kg",
+    "reps_min": 8,
+    "reps_max": 12,
+    "rir": 2,
+    "reps": [
+     12,
+     12,
+     11
+    ]
+   },
+   "seuil_reps": 12,
+   "augmenter": false,
+   "prochaine_charge": 40
+  },
+  {
+   "entree": {
+    "charge": 200,
+    "increment": 10,
+    "unite": "lb",
+    "reps_min": 8,
+    "reps_max": 12,
+    "rir": 2,
+    "reps": [
+     12,
+     12,
+     12,
+     12
+    ]
+   },
+   "seuil_reps": 12,
+   "augmenter": true,
+   "prochaine_charge": 210
+  },
+  {
+   "entree": {
+    "charge": 15,
+    "increment": 5,
+    "unite": "lb",
+    "reps_min": 12,
+    "reps_max": 20,
+    "rir": 2,
+    "reps": [
+     20,
+     20
+    ]
+   },
+   "seuil_reps": 26,
+   "augmenter": false,
+   "prochaine_charge": 15
+  }
+ ],
+ "un_rm": [
+  {
+   "charge": 100,
+   "reps": 8,
+   "rir": 2,
+   "resultat": 133.3
+  },
+  {
+   "charge": 135,
+   "reps": 5,
+   "rir": 1,
+   "resultat": 162.0
+  },
+  {
+   "charge": 60,
+   "reps": 6,
+   "rir": 2,
+   "resultat": 76.0
+  }
+ ],
+ "retour_absence": [
+  {
+   "charge": 135,
+   "facteur": 0.9,
+   "pas": 5,
+   "resultat": 120
+  },
+  {
+   "charge": 135,
+   "facteur": 0.8,
+   "pas": 5,
+   "resultat": 105
+  },
+  {
+   "charge": 60,
+   "facteur": 0.9,
+   "pas": 2.5,
+   "resultat": 52.5
+  }
+ ],
+ "deux_echecs": [
+  {
+   "charge": 100,
+   "pas": 5,
+   "resultat": 90
+  },
+  {
+   "charge": 25,
+   "pas": 5,
+   "resultat": 20
+  },
+  {
+   "charge": 42.5,
+   "pas": 2.5,
+   "resultat": 37.5
+  }
+ ],
+ "approches": [
+  {
+   "charge": 135,
+   "pas": 5,
+   "resultat": [
+    50,
+    80,
+    105
+   ]
+  },
+  {
+   "charge": 60,
+   "pas": 2.5,
+   "resultat": [
+    22.5,
+    35.0,
+    47.5
+   ]
+  }
+ ],
+ "cardio": [
+  {
+   "total": 40,
+   "cible": 150,
+   "resultat": 45
+  },
+  {
+   "total": 60,
+   "cible": 150,
+   "resultat": 65
+  },
+  {
+   "total": 100,
+   "cible": 150,
+   "resultat": 115
+  },
+  {
+   "total": 140,
+   "cible": 150,
+   "resultat": 150
+  }
+ ],
+ "fc_max": [
+  {
+   "age": 20,
+   "resultat": 194
+  },
+  {
+   "age": 40,
+   "resultat": 180
+  },
+  {
+   "age": 60,
+   "resultat": 166
+  }
+ ]
+}

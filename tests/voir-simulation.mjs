@@ -1,0 +1,4 @@
+// Affiche le journal de chaque semaine. Usage : node tests/voir-simulation.mjs [lettre]
+import { simuler } from './moteur.mjs'; import { PROFILS } from './profils.mjs';
+for (const p of PROFILS) { if (process.argv[2] && !p.nom.startsWith(process.argv[2])) continue; const r = await simuler(p); console.log(`\n${p.nom}`); console.table(r.bilanS); if (r.histo.length) console.log('Cibles :', r.histo.map((h) => `${h.d} ${h.de} → ${h.a} (${h.raison})`).join('; ')); console.log(r.errs.length ? `ERREURS ${r.errs.length}\n${r.errs.slice(0, 12).join('\n')}` : 'Aucune erreur'); }
+if (process.argv[3]) { const { S } = await import('./moteur.mjs'); for (const x of process.argv[3].split(',')) console.log(x, S.seances.filter((s) => s.exos?.some((f) => f.x === x)).map((s) => { const f = s.exos.find((q) => q.x === x); return `${Math.round(f.s[0].kg / 0.4536)}x${f.s.map((q) => q.r).join('/')}`; }).join('  ')); }

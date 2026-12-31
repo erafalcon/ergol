@@ -1,0 +1,99 @@
+# Décisions à revoir
+
+| Choix | Raison | Autre option |
+|---|---|---|
+| Nom : Ergol | Mot français, court, lié à l'énergie et aux fusées | Poussée, Apogée |
+| Le corps est au centre de l'accueil | C'est ce que l'entraînement change | Jauge d'énergie au centre |
+| Corps 3D : base MakeHuman (CC0), remodelée | Aucune attribution exigée, forme libre | Modèle anatomique sous licence CC BY |
+| Surface éclairée = dose | Le front est placé selon l'aire réelle du muscle, calculée au chargement. Avant, 75 % de dose pouvait n'éclairer que 59 % de surface | Front placé selon la distance |
+| « Trapèzes » = haut et milieu; « milieu du dos » = bas du trapèze, rhomboïdes, coiffe | Deux zones lisibles de dos | Découpage strictement anatomique |
+| Accueil : « x % du corps allumé » | Plus parlant que « 0 muscle sur 19 » en début de semaine | Compte de muscles, visible en touchant le chiffre |
+| Noms d'exercices en anglais | Ce sont les noms affichés dans la plupart des gyms; la recherche accepte les deux langues | Noms en français |
+| Police D-DIN modifiée et renommée | Chiffres à chasse fixe; la licence interdit de garder le nom | Barlow |
+| Aliments : conversion du FCÉN trouvée dans Musclog | Site officiel bloqué. Données du gouvernement, valeurs déclarées inchangées | Refaire la conversion depuis le fichier officiel, puis comparer |
+| Gros écart de couleur mesuré entre bleu et orange, mais teintes plus claires que la règle interne des graphiques | Effet lumineux voulu sur fond noir | Teintes plus sombres |
+| Restaurer remplace tout, après un essai en mémoire. Les données d'avant restent récupérables 14 jours | Simple et sans doublon, avec une sortie de secours | Fusion |
+| Une démo ne peut pas être restaurée dans les vraies données | Éviter un mélange | |
+| Code-barres à saisir au clavier si le navigateur ne lit pas la caméra | Pas de bibliothèque à charger | Lecteur en JavaScript inclus dans l'app |
+
+## Un seul entraîneur : ordre de priorité quand deux règles se contredisent
+
+L'accueil montre un seul conseil. `js/coach.js` les classe dans cet ordre, et un conseil fort retire ceux qui le contredisent.
+
+| Rang | Conseil | Retire |
+|---|---|---|
+| 0 | Santé : signe d'urgence (région en pause), puis maladie | Tout ce qui propose de s'entraîner |
+| 1 | Trop peu mangé : 3 journées complètes sur 7 sous le minimum | Toute baisse de calories, progrès, données |
+| 2 | Lendemain d'une douleur ou d'un exercice débloqué | Nouveau déblocage |
+| 3 | Perte trop rapide, seule ou avec fatigue, avec ou sans déficit : remonter les calories | Ajustement, plateau, pause, volume |
+| 4 | Allègement, sans toucher à l'énergie | Pause, ajustement, volume, plateau |
+| 5 | Reprise après 14 jours | Séance manquée, ajustement |
+| 6 | Jambes la veille du sport | Séance manquée |
+| 7 | Plafond de 20 séries dépassé pour un muscle | Séance manquée, volume |
+| 7 | Séance manquée à replacer, ou à laisser aller si elle donne trois jours de jambes de suite | |
+| 8 | Pause au maintien | Ajustement, plateau |
+| 9 | Nouvelle cible, puis progrès ou plateau | Plateau, si la cible bouge ou si les signaux sont bons |
+| 10 | Déblocage, volume, données manquantes | |
+
+## Points laissés ouverts par les experts, tranchés ici
+
+| Question | Choix | Raison |
+|---|---|---|
+| Allègement ou pause en premier? | Allègement. Mais une perte trop rapide passe avant les deux | L'énergie manquante est la cause la plus probable quand le poids chute |
+| Seuil de force de 2,5 % en 28 jours | Gardé, sur 2 exercices, atteint aujourd'hui ET il y a 7 jours, avec la médiane de 3 séances | Le seuil est proche du bruit |
+| 1RM à 10 répétitions au plus, réserve comprise | Respecté pour les records de force. La tendance accepte 15 répétitions et n'est jamais montrée comme un maximum | Avec des séries de 8 à 12, la règle stricte ne laissait presque aucune donnée |
+| Perte rapide | 1 % par semaine pendant 2 semaines; 0,7 % suffit avec fatigue ou baisse de force | Lien demandé entre les deux domaines |
+| Baisse de la cible | Jamais si le déficit réel atteint déjà le déficit visé, ni dans les 28 jours après une remontée | Sans cela, la simulation remontait puis coupait |
+| Petites corrections | Rien sous 40 kcal | Éviter un conseil pour du bruit |
+| Séance bonus | Elle ne compte pas dans le total prévu. Confirmée, la journée devient un jour de gym et les jours restants absorbent la différence; le sport garde sa part | Le total de la semaine ne bouge pas |
+| Cible changée en cours de semaine | Les journées passées ne sont pas remboursées | Ne jamais compenser |
+| Journée fixée | Au premier repas noté, le type et les glucides ne changent plus | Accord des deux experts |
+| Dimanche | Aucun rattrapage; samedi permis, jambes légères si le sport est dimanche | Règle de l'expert, plus la demande |
+| Allègement | Placé d'avance après 6 semaines, reportable 2 fois. Un débutant : au besoin, jusqu'à la semaine 12 | L'expert ne dit pas quand finit « débutant » |
+| Forme du jour | Une note de 1 à 5 pour sommeil, énergie et courbatures ensemble | Une touche au lieu de trois |
+| Petits haltères | Si l'arrondi retire plus de 25 % de la charge, on garde la charge et on ajoute de la réserve | 10 lb à 90 % donnerait 5 lb |
+| Deux sports ou plus | Le plus gros programme qui laisse un jour de repos complet | Règle des 6 jours |
+| Zones prioritaires | Une seule zone possible, montée en 5 semaines | L'expert livre les deux ensemble; on garde la différence, étiquetée |
+| Objectif et articulations | « Perdre du gras » passe de 15 à 10 % si une épaule ou un genou est à renforcer | Règle de l'expert en nutrition |
+| Poids de calcul | Il bouge par pas de 2 kg | La cible ne suit pas la balance |
+| Niveau de la version 1 | Conservé par un crédit de points | Le barème a changé |
+
+## Douleur, arrêts et cas limites
+
+| Question | Choix | Raison |
+|---|---|---|
+| Séance qui traverse minuit | Elle compte pour le jour et la semaine où elle a commencé, même le dimanche | C'est la séance prévue ce jour-là; la nouvelle semaine reste intacte |
+| Douleur notée pendant le repos | Elle vise l'exercice de la dernière série. Le nom est affiché et se change | C'est lui qui vient de faire mal |
+| Douleur de 3 ou 4 | La fois suivante : un pas et environ 15 % de moins. « Pire » le lendemain : encore un cran | L'expert dit « réduire » sans donner de chiffre |
+| Douleur de 5 ou plus, ou articulation instable | Un remplaçant qui épargne l'articulation. L'exercice revient, plus léger, après une séance de la même région sans douleur | L'expert ne dit pas quand il revient |
+| Aucun remplaçant n'épargne l'articulation | Un autre exercice du même muscle, avec 2 répétitions de plus en réserve | Garder le muscle au programme sans forcer |
+| Signe d'urgence au genou ou à l'épaule | Toute la région (bas ou haut du corps) est retirée jusqu'à ce que la personne relance. La première séance ensuite : moitié des séries, facile | L'expert demande l'arrêt des jambes; même logique pour l'épaule |
+| Séance à qui il reste moins de 3 exercices | Retirée de la semaine, sans pénalité | Se déplacer pour un exercice n'a pas de sens |
+| Poitrine, coup à la tête, urine foncée | Tout l'entraînement est en pause | Reprise après un avis, selon l'expert |
+| Exercice débloqué qui fait mal | Il recule aussi, d'un seul palier par séance | Un événement, un recul |
+| Cible à la main sous le minimum | Le minimum est gardé et l'app dit pourquoi | Règle « toute cible calculée ou ajustée » |
+| Macros à la main | Le total vaut toujours l'énergie : les glucides s'ajustent, ou les lipides si on fixe les glucides | Sinon l'énergie affichée est fausse |
+| Cœur, tension ou autre suivi | Aucun déficit sans avis médical, même à la main | Règle de l'expert en nutrition |
+| Sport ajouté quand des journées sont déjà fixées | La semaine peut finir au-dessus ou en dessous. L'app donne l'écart, sans rembourser | Ne jamais compenser |
+| Temps par séance | 60 minutes par défaut pour un nouveau plan. Un plan existant ne change pas | Valeur de l'expert |
+| Remplacement qui change de muscle | L'app le dit, et la dose prévue ne bouge pas | Le muscle reste à travailler dans la semaine |
+| Deux onglets | Chaque écriture prévient l'autre onglet, qui relit tout | Aucun réglage perdu |
+
+## Règles laissées de côté
+
+Série en plus du côté faible et médaille « Des deux côtés » (il faudrait noter chaque côté); intervalles et progression du cardio; charge du sport comparée à 4 semaines; pairage d'exercices; disponibilité énergétique (exige un taux de gras mesuré); repères d'eau, caféine et créatine (aucun écran pour l'instant); direction de l'instabilité de l'épaule; question sur une grande perte de poids au démarrage, parce que l'objectif choisi par la personne décide.
+
+## Finition visuelle
+
+| Choix | Raison | Autre option |
+|---|---|---|
+| À 100 %, tout le corps s'illumine; visage, mains et pieds en bronze foncé | Demande du client, sans évoquer un corps nu doré | Même éclat partout |
+| Unités : impérial (lb, pi, po) ou métrique (kg, cm), un seul choix au départ | Des livres à côté de centimètres semblaient une erreur | Deux choix au départ. Les réglages restent séparés |
+| Après un arrêt, les points et la médaille sont donnés en silence | La santé passe avant la fête | Les retirer |
+| Pendant 24 heures après un arrêt, « J’ai un avis favorable » est un bouton secondaire | Reprendre ne doit pas être l'action mise de l'avant | |
+| Lundi, le bilan prend la place du panneau du bas, sans feuille | L'extinction du corps se voyait à travers un voile | Feuille de bilan |
+| « Record » se compte par exercice, pas par série | Trois séries de suite qui montent ne font pas trois records | Compter chaque série |
+| Une activité hors plan est un losange gris | Les ronds pleins correspondent au compte « 3 / 4 séances » | Tout remplir |
+
+## Confidentialité
+Aucune donnée réelle dans le code, les tests ou la démo. Seul appel externe possible : Open Food Facts, avec le numéro du code-barres. L'adresse IP du téléphone y est visible, comme pour tout site.
