@@ -72,3 +72,21 @@ test('noms qui contiennent un nutriment, avec quantité, fraction, volume ou poi
 });
 test('titres de colonne avec 100 g, écrits de plusieurs façons', () => { for (const f of [(n) => `${n}, 100 g`, (n) => `${n}: 100g`, (n) => `${n} - 100 g`, (n) => `${n} [100g]`, (n) => `100 g ${n}`]) { const r = lire(`Aliment;${['Calories', 'Protéines', 'Glucides', 'Lipides'].map(f).join(';')}\nPâtes;463;13;63;23`).lignes; assert.equal(r.length, 1); assert.deepEqual([r[0].n, ...r[0].v.slice(0, 4), r[0].par100], ['Pâtes', 463, 13, 63, 23, true], f('X')); } });
 test('valeur au-dessus du nom : un seul aliment', () => { const r = lire('Omelette\n300 kcal\nCalories\n23 g\nProtéines\n4 g\nGlucides\n21 g\nLipides').lignes; assert.equal(r.length, 1); assert.deepEqual(r[0].v.slice(0, 4), [300, 23, 4, 21]); });
+// Réponses sur plusieurs lignes : un seul aliment coupé en deux comptait double.
+const FORMES = [
+  ['**Barre de protéines (60 g)**\n- Calories : 200 kcal\n- Protéines : 20 g\n- Glucides : 22 g\n- Lipides : 7 g', [[200, 20, 22, 7]], 60, 'Barre de protéines'],
+  ['Voici l’estimation pour ta barre de protéines de 60 g :\n- Calories : 200\n- Protéines : 20 g\n- Glucides : 22 g\n- Lipides : 7 g', [[200, 20, 22, 7]], 60],
+  ['Here’s the breakdown for 2 protein bars:\n- Calories: 400\n- Protein: 40g\n- Carbs: 44g\n- Fat: 14g', [[400, 40, 44, 14]]],
+  ['Calories : 416 kcal\nProtéines : 32 g (128 kcal)\nGlucides : 45 g (180 kcal)\nLipides : 12 g (108 kcal)', [[416, 32, 45, 12]]],
+  ['Protéines : 32 g (≈ 128 kcal), glucides : 45 g (≈ 180 kcal), lipides : 12 g (≈ 108 kcal), total 416 kcal', [[416, 32, 45, 12]]],
+  ['Poulet : 248 kcal, 46 g protéines, 0 g glucides, 5 g lipides\nRiz : 234 kcal, 5 g protéines, 51 g glucides, 0,5 g lipides\n👉 Total : 482 kcal, 51 g protéines, 51 g glucides, 5,5 g lipides', [[248, 46, 0, 5], [234, 5, 51, 0.5]]],
+  ['Poulet : 248 kcal, 46 g protéines, 0 g glucides, 5 g lipides\nRiz : 234 kcal, 5 g protéines, 51 g glucides, 0,5 g lipides\nEn tout, ton assiette : 482 kcal, 51 g protéines, 51 g glucides, 5,5 g lipides', [[248, 46, 0, 5], [234, 5, 51, 0.5]]],
+  ['Nutrition Facts\nServing size 2/3 cup (55g)\nCalories 230\n% Daily Value*\nTotal Fat 8g 10%\nSaturated Fat 1g 5%\nTotal Carbohydrate 37g 13%\nDietary Fiber 4g 14%\nProtein 3g', [[230, 3, 37, 8]]],
+  ['Énergie (kJ) 1046\nÉnergie (kcal) 250\nMatières grasses (g) 9\ndont saturés (g) 3\nGlucides (g) 30\nProtéines (g) 12', [[250, 12, 30, 9]]],
+  ['Yogourt 2 % de matières grasses, 175 g : 130 kcal, 15 g de protéines, 8 g de glucides, 3,5 g de lipides', [[130, 15, 8, 3.5]], 175],
+  ['Barre de protéines 60 g, 200 kcal (20P/22G/7L)', [[200, 20, 22, 7]], 60], ['Poulet (150 g) — 248 kcal — 46 g P — 0 g G — 5 g L', [[248, 46, 0, 5]], 150],
+  ['Calories : 416 kcal\nProtéines : 32 g\nGlucides : 45 g\nLipides : 12 g\n\nAstuce : ajoute 20 g de protéines au souper.', [[416, 32, 45, 12]]],
+  ['Protéines – 32 g, Glucides – 45 g, Lipides – 12 g, Calories – 416', [[416, 32, 45, 12]]],
+];
+for (const [t, v, g, n] of FORMES) test(`réponse courante : ${t.slice(0, 44).replace(/\n/g, ' / ')}`, () => { const x = lire(t); assert.deepEqual(x.lignes.map((l) => l.v.slice(0, 4)), v); assert.ok(!x.doute); if (g) assert.equal(x.lignes[0].g, g); if (n) assert.equal(x.lignes[0].n, n); });
+test('filet : un texte qui semble coupé en deux avertit', () => { for (const t of ['Soupe : 200 kcal\nBol du midi : protéines 20 g, glucides 22 g, lipides 7 g']) { const x = lire(t); assert.equal(x.lignes.length, 2); assert.ok(x.doute); assert.ok(x.avis.some((a) => /mal découpé/.test(a))); } assert.ok(!lire('Poulet : 248 kcal, protéines 46 g, lipides 5 g\nRiz : 234 kcal, protéines 5 g, glucides 51 g').doute); });

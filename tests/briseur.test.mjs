@@ -121,4 +121,6 @@ test('M19, M20 : séance supprimée après un changement de programme, puis annu
   await debut({}, '2026-01-05'); await st.assurer(); const s = tenir(); await G.finirSeance(s); await st.ecrireProfil({ ...S.profil, gym, calage: {} }); await st.replanifier(); const plan = () => JSON.stringify(st.semaine().seances), avant = plan();
   await G.supprimerSeance(s); for (const q of E.etatSemaine(st.semaine(), S.seances, T.cle())) assert.ok(q.d < T.cle() || E.infoSeance(S.profil, D, q.c), `séance inconnue ${q.c}`); await G.remettreSeance(s); assert.equal(plan(), avant); assert.equal(S.seances.length, 1);
   }
+  // un geste fait entre la suppression et l'annulation reste
+  const s = S.seances[0]; await G.supprimerSeance(s); const o = st.semaine().seances.at(-1).c; await G.sauter(o); const saute = JSON.stringify(st.semaine().seances.find((q) => q.c === o)); await G.remettreSeance(s); assert.equal(JSON.stringify(st.semaine().seances.find((q) => q.c === o)), saute);
 });
