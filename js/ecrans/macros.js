@@ -1,7 +1,7 @@
 // Macros trouvées ailleurs : entrées au pavé, collées ou lues dans un fichier. Toujours une vérification avant d'enregistrer. Un champ absent reste vide.
 import { S, uid, ensemble, ecrireReglages, ecrireBrouillon, mettre, jourDe, figer, degeler, cibleDu, totalJour, sansCal } from '../store.js';
 import { app, gagner, REPAS } from '../app.js';
-import { e, ic, bouton, nb, feuille, feuilleOuverte, avis, demander, clavier, taper, lireNb, $, $$ } from '../ui.js';
+import { e, ic, bouton, nb, feuille, feuilleOuverte, avis, demander, clavier, taper, lireNb, unefois, $, $$ } from '../ui.js';
 import { cle } from '../dates.js';
 import { retour } from '../fx.js';
 import { lire, calculee, ecartEnergie, MAX } from '../lecture.js';
@@ -26,6 +26,7 @@ export function entree(l, { r, d, ph, est }) {
   return { id: uid(), d, t: instant(d, r), r, f: l.f || `main:${empreinte(n + v.join())}`, n, g, p: l.g > 0 ? v.map((x) => (x == null ? null : fin((x * 100) / g))) : v, ...(l.g > 0 ? {} : { tot: 1 }), ...(kc ? { kc: 1 } : {}), ...(est ? { est: 1 } : {}), ...(ph ? { ph } : {}) };
 }
 export const valeurs = (x) => x.p.map((p) => (p == null ? null : arr((p * x.g) / 100)));
+// L'écriture d'abord : tant qu'elle n'est pas faite, rien ne se ferme et rien n'est perdu.
 export async function noter(L, { remplace, mot } = {}) {
   const d = L[0].d; if (jourDe(d)?.glu == null) await figer(d); await gagner(() => ensemble({ entrees: L }, { entrees: remplace ? [remplace.id] : [] })); if (S.brouillon) await ecrireBrouillon(null); retour('valide');
   avis(mot || (L.length > 1 ? `${L.length} aliments ajoutés` : `${L[0].n} : ajouté`), { action: 'Annuler', faire: async () => { await ensemble({ entrees: remplace ? [remplace] : [] }, { entrees: L.map((x) => x.id) }); await degeler(d); app.maj(); } }); app.maj();
@@ -33,11 +34,12 @@ export async function noter(L, { remplace, mot } = {}) {
 
 /* ---------- Saisie : cinq champs sous cinq colonnes, un seul pavé ---------- */
 const val = (t) => { const v = lireNb(t); return Number.isFinite(v) ? v : null; }, txtDe = (v) => (v == null ? '' : nb(v, 1).replace(/\s/g, ''));
-// o : { titre, v, n, g, jour, sauf, photo, importer, fav, sup, ok }. Rend { n, g, v, fav }, 'sup', ou null.
+// o : { titre, v, n, g, jour, sauf, photo, importer, fav, sup, ok, garder }. garder(x) écrit avant que la feuille se ferme; si l'écriture est refusée, les chiffres restent à l'écran. Rend { n, g, v, fav }, 'sup', ou null.
 export function saisie(o) {
   return new Promise((res) => {
-    const T = MAC.map((_, i) => txtDe(o.v?.[i])), max = [5, 4, 4, 4, 3]; let i = 0, neuf = true, g = o.g || null, fav = false, nom = o.n || '';
-    const v = () => T.map(val), k = () => calculee(v()), trop = () => v().some((x, j) => x > MAX.v[j]), bon = () => !trop() && (v()[0] ?? k()) > 0;
+    const T0 = MAC.map((_, i) => txtDe(o.v?.[i])), V0 = [...(o.v || [])], T = [...T0], garde = unefois(), max = [5, 4, 4, 4, 3]; let i = 0, neuf = true, g = o.g || null, fav = false, nom = o.n || '';
+    // Un champ qu'on n'a pas touché garde sa valeur exacte, même si l'écran l'arrondit.
+    const v = () => T.map((t, j) => (t && t === T0[j] && V0[j] != null ? V0[j] : val(t))), k = () => calculee(v()), trop = () => v().some((x, j) => x > MAX.v[j]), bon = () => !trop() && (v()[0] ?? k()) > 0;
     const note = () => { const w = v(), c = ecartEnergie(w); if (trop()) return 'Une de ces valeurs est trop grande pour un repas.'; if (c != null) return `Ces macros donnent plutôt ${nb(c)} kcal. Vérifie, ou garde tel quel.`; if (w[0] == null && k() != null) return 'Énergie calculée : 4, 4 et 9 kcal par gramme.'; if (w[0] == null && w.some((x) => x != null)) return 'Ajoute l’énergie, ou protéines, glucides et lipides.'; return ''; };
     const f = feuille(() => `${o.photo ? `<img class="ph-bande" src="${url(o.photo, false)}" alt="Ta photo">` : ''}${o.importer ? `<div class="mac-imp"><button class="lien" data-imp="coller">${ic('copier', 20)}Coller</button><button class="lien" data-imp="fichier">${ic('fichier', 20)}Choisir un fichier</button></div>` : ''}${g || o.quantite ? `<button class="ligne-champ" data-g><span>Quantité</span><b>${g ? `${nb(g, 1)} g` : '<em>Portion entière</em>'}</b></button>` : ''}<label class="champ mac-nom"><input id="mac-nom" value="${e(nom)}" maxlength="60" autocomplete="off" placeholder="Nom, facultatif" aria-label="Nom, facultatif"></label><div class="mv-hote"></div><div class="mac-champs" role="group" aria-label="Valeurs du repas">${MAC.map(([c, n], j) => `<button class="mac-c mv-${c}" data-i="${j}" aria-label="${n}"><b></b></button>`).join('')}</div><p class="saisie-note" role="status"></p>${clavier()}${o.fav ? `<button class="bascule" role="switch" aria-checked="false" data-fav><span><b>Garder dans mes favoris</b></span><i></i></button>` : ''}<div class="collant-bas ${o.sup ? 'duo-ic' : 'duo'}">${o.sup ? `<button class="b b2 carre" data-sup aria-label="Supprimer">${ic('poubelle')}</button>` : ''}${bouton('Suivant', 'mac-suiv', { v: 'b2' })}${bouton(o.ok || 'Enregistrer', 'mac-ok')}</div>`, { titre: o.titre || 'Macros du repas', plein: true, cl: 'f-macros', surFermer: (x) => res(x ?? null) });
     const S1 = suiviDirect($('.mv-hote', f.el), o.jour || cle(), o.sauf);
@@ -48,22 +50,21 @@ export function saisie(o) {
       const t = ev.target.closest('button'); if (!t || t.disabled) return; ev.stopPropagation(); const d = t.dataset;
       if (d.k) { retour('cran'); T[i] = taper(T[i], d.k, neuf, 1, max[i]); neuf = false; maj(); } else if (d.i) { retour('touche'); i = +d.i; neuf = true; maj(); } else if (d.a === 'mac-suiv') { retour('touche'); i = (i + 1) % 5; neuf = true; maj(); }
       else if ('fav' in d) { retour('touche'); fav = !fav; t.setAttribute('aria-checked', fav); } else if (d.imp) { retour('touche'); o.importer(d.imp); } else if ('sup' in d) f.fermer('sup');
-      else if ('g' in d) { const x = await demander({ titre: 'Quantité', unite: 'g', valeur: g || '', max: MAX.g, ok: 'OK' }); if (x) { if (g) for (let j = 0; j < 5; j++) { const y = val(T[j]); if (y != null) T[j] = txtDe((y * x) / g); } g = x; $('b', t).textContent = `${nb(g, 1)} g`; neuf = true; maj(); } }
-      else if (d.a === 'mac-ok' && bon()) { S1.fondre(); f.fermer({ n: nom.trim(), g, v: v(), fav }); }
+      else if ('g' in d) { const x = await demander({ titre: 'Quantité', unite: 'g', valeur: g || '', max: MAX.g, ok: 'OK' }); if (x) { if (g) { const w = v(); for (let j = 0; j < 5; j++) if (w[j] != null) { V0[j] = (w[j] * x) / g; T0[j] = T[j] = txtDe(V0[j]); } } g = x; $('b', t).textContent = `${nb(g, 1)} g`; neuf = true; maj(); } }
+      else if (d.a === 'mac-ok' && bon()) await garde(ev, async () => { const x = { n: nom.trim(), g, v: v(), fav }; S1.fondre(); if (o.garder) await o.garder(x); f.fermer(x); });
     });
   });
 }
 /* ---------- Les trois entrées ---------- */
 // ctx : { r, d, photo, remplace, est }
 export async function entrerMacros(ctx) {
-  let imp = false; const x = await saisie({ jour: ctx.d, sauf: ctx.remplace?.id, photo: ctx.photo, fav: true, importer: ctx.photo ? null : (q) => { imp = true; (q === 'coller' ? coller : fichier)(ctx); } }); if (!x || x === 'sup') return false; let f = null;
-  if (x.fav) { const p = [x.v[0] ?? calculee(x.v), ...x.v.slice(1)], a = { id: `moi:${uid()}`, n: x.n || `${REPAS[ctx.r]}, macros`, p, por: [], g0: 100, tot: 1 }; await mettre('aliments', a); await ecrireReglages({ favoris: [...(S.reglages.favoris || []), a.id] }); f = a.id; }
-  await enregistrer([{ ...x, f }], ctx); return true;
+  const garder = async (x) => { let f = null; if (x.fav) { const p = [x.v[0] ?? calculee(x.v), ...x.v.slice(1)], a = { id: `moi:${uid()}`, n: x.n || `${REPAS[ctx.r]}, macros`, p, por: [], g0: 100, tot: 1 }; await mettre('aliments', a); await ecrireReglages((r) => ({ favoris: [...(r.favoris || []), a.id] })); f = a.id; } await enregistrer([{ ...x, f }], ctx); };
+  const x = await saisie({ jour: ctx.d, sauf: ctx.remplace?.id, photo: ctx.photo, fav: true, garder, importer: ctx.photo ? null : (q) => { (q === 'coller' ? coller : fichier)(ctx); } }); if (!x || x === 'sup') return false; fermerTout(); return true;
 }
-async function enregistrer(L, ctx) { const l = L.map((x) => entree(x, { r: ctx.r, d: ctx.d, ph: ctx.photo && !ctx.photo.libre ? ctx.photo.id : ctx.remplace?.ph, est: ctx.est })); if (ctx.remplace) l.forEach((x) => { x.t = ctx.remplace.t; }); ctx.fini?.(); fermerTout(); await noter(l, { remplace: ctx.remplace }); }
+async function enregistrer(L, ctx) { const l = L.map((x) => entree(x, { r: ctx.r, d: ctx.d, ph: ctx.photo && !ctx.photo.libre ? ctx.photo.id : ctx.remplace?.ph, est: ctx.est })); if (ctx.remplace) l.forEach((x) => { x.t = ctx.remplace.t; }); await noter(l, { remplace: ctx.remplace }); ctx.fini?.(); }
 export async function modifierMacros(x) {
-  const y = await saisie({ titre: e(x.n), v: valeurs(x).map((q, i) => (i === 0 && x.kc ? null : q)), n: x.n, g: x.tot ? null : x.g, jour: x.d, sauf: x.id, sup: true, photo: null }); if (!y) return null; if (y === 'sup') return 'sup';
-  const n = entree({ ...y, n: y.n || x.n, f: x.f }, { r: x.r, d: x.d, ph: x.ph, est: x.est }); await gagner(() => mettre('entrees', { ...n, id: x.id, t: x.t })); retour('valide'); app.maj(); return true;
+  const y = await saisie({ titre: e(x.n), v: valeurs(x).map((q, i) => (i === 0 && x.kc ? null : q)), n: x.n, g: x.tot ? null : x.g, jour: x.d, sauf: x.id, sup: true, photo: null, garder: async (q) => { const n = entree({ ...q, n: q.n || x.n, f: x.f }, { r: x.r, d: x.d, ph: x.ph, est: x.est }); await gagner(() => mettre('entrees', { ...n, id: x.id, t: x.t })); } }); if (!y) return null; if (y === 'sup') return 'sup';
+  retour('valide'); app.maj(); return true;
 }
 export async function coller(ctx) {
   let t = ''; try { t = await navigator.clipboard.readText(); } catch { /* refusé ou absent : zone de texte */ } const x = lire(t, { jour: ctx.d }); if (x.lignes.length) verifier(x, ctx); else zone(ctx, x.quoi === 'texte' || x.quoi === 'tableau' ? t : '', x.avis[0] || (t.trim() ? 'Aucun chiffre lisible dans ce texte. Corrige-le, ou entre les macros à la main.' : ''));
@@ -80,7 +81,7 @@ export function fichier(ctx) {
 /* ---------- Vérification : rien n'est enregistré avant ce bouton ---------- */
 function verifier(x, ctx) {
   const L = x.lignes.map((l) => ({ ...l, oui: true })), c = (v, u) => (v == null ? '—' : `${nb(v, v < 10 ? 1 : 0)}${u}`), k = (l) => l.v[0] ?? calculee(l.v), pris = () => L.filter((l) => l.oui), manque = () => pris().find((l) => k(l) == null);
-  const lib = () => (!pris().length ? 'Rien à ajouter' : `Ajouter ${pris().length > 1 ? `${pris().length} aliments` : 'ce repas'}`), mot = () => { const m = manque(); return m ? `Il manque l’énergie de ${m.n ? `« ${m.n} »` : 'cette ligne'}. Touche-la pour la compléter, ou décoche-la.` : ''; };
+  const lib = () => (!pris().length ? 'Rien à ajouter' : `Ajouter ${pris().length > 1 ? `${pris().length} aliments` : 'ce repas'}`), garde = unefois(), mot = () => { const m = manque(); return m ? `Il manque l’énergie de ${m.n ? `« ${m.n} »` : 'cette ligne'}. Touche-la pour la compléter, ou décoche-la.` : ''; };
   const rang = (l, i) => { const ec = ecartEnergie(l.v); return `<li class="ver ${l.oui ? '' : 'non'}"><button class="ib ver-c" data-oui="${i}" role="checkbox" aria-checked="${l.oui}" aria-label="Garder ${e(l.n || 'cette ligne')}">${l.oui ? ic('ok', 20) : ''}</button><button class="ver-l" data-l="${i}"><span><b>${e(l.n || 'Sans nom')}</b><small>${l.par100 ? 'Pour 100 g · ' : l.g ? `${nb(l.g, 1)} g · ` : ''}P ${c(l.v[1], '')} · G ${c(l.v[2], '')} · L ${c(l.v[3], '')} · F ${c(l.v[4], '')}</small>${ec != null ? `<small class="sens">Les macros donnent plutôt ${nb(ec)} kcal</small>` : ''}${l.par100 ? '<small class="sens">Touche pour changer la quantité</small>' : ''}</span><em>${k(l) == null ? '?' : nb(k(l))}<small>${l.v[0] == null && k(l) != null ? 'calculée' : 'kcal'}</small></em></button></li>`; };
   const f = feuille(() => `<div class="puces quatre">${Object.entries(REPAS).map(([q, n]) => `<button class="puce ${q === ctx.r ? 'actif' : ''}" data-r="${q}" aria-pressed="${q === ctx.r}">${n}</button>`).join('')}</div><div class="mv-hote"></div>${ctx.est ? '<p class="mise">Estimation faite à partir d’une photo. Corrige ce qui te semble faux.</p>' : ''}${x.avis.map((a) => `<p class="mise">${ic('info', 20)}<span>${e(a)}</span></p>`).join('')}<ul class="ver-u"></ul><p class="saisie-note" role="status"></p><div class="collant-bas">${bouton('', 'ver-ok')}</div>`, { titre: 'Vérifie avant d’ajouter', plein: true, cl: 'f-ver' }), S1 = suiviDirect($('.mv-hote', f.el), ctx.d, ctx.remplace?.id);
   const maj = () => { morpher($('.ver-u', f.el), L.map(rang).join('')); const b = $('[data-a=ver-ok]', f.el); $('span', b).textContent = lib(); b.disabled = !pris().length || !!manque(); $('.saisie-note', f.el).textContent = mot(); S1.plus([0, 1, 2, 3, 4].map((i) => pris().reduce((a, l) => a + ((i ? l.v[i] : k(l)) || 0), 0))); }; maj();
@@ -88,6 +89,6 @@ function verifier(x, ctx) {
     const t = ev.target.closest('button'); if (!t || t.disabled) return; ev.stopPropagation(); const d = t.dataset;
     if (d.r) { retour('touche'); ctx.r = d.r; for (const b of $$('[data-r]', f.el)) { b.classList.toggle('actif', b === t); b.setAttribute('aria-pressed', b === t); } } else if (d.oui) { retour('cran'); L[+d.oui].oui = !L[+d.oui].oui; maj(); }
     else if (d.l) { retour('touche'); const l = L[+d.l], y = await saisie({ titre: 'Corriger', v: l.v, n: l.n, g: l.g, quantite: true, jour: ctx.d, sauf: ctx.remplace?.id, ok: 'OK' }); if (y && y !== 'sup') { Object.assign(l, { n: y.n, g: y.g, v: y.v, par100: l.par100 && y.g === l.g }); maj(); } }
-    else if (d.a === 'ver-ok') { S1.fondre(); await enregistrer(pris(), ctx); }
+    else if (d.a === 'ver-ok') await garde(ev, async () => { S1.fondre(); await enregistrer(pris(), ctx); fermerTout(); });
   });
 }

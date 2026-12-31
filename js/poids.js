@@ -9,7 +9,8 @@ export const maintien = (b) => Math.abs(b.v - b.de) < 0.25;
 export function vitesses(kg, vise, R) { const f = vise > kg ? 0.5 : 1; return { min: 0.05, bas: (kg * R.rythme.perte_pct_min * f) / 100, max: (kg * R.rythme.perte_pct_max * f) / 100 }; }
 // Vitesse proposée : celle du déficit (ou du surplus) réel de la cible, dans la zone permise. Sans déficit dans le bon sens, le bas de la zone.
 export function vitesseProposee(kg, vise, deficit, R) { const z = vitesses(kg, vise, R), r = ((vise < kg ? deficit : -deficit) * 7) / KCAL_KG; return { r: r > z.min ? borne(r, z.min, z.max) : z.bas, duPlan: r > z.min, plafonnee: r > z.max }; }
-export const arrivee = (b) => (maintien(b) ? null : plus(b.d, Math.ceil((Math.abs(b.v - b.de) / b.r) * 7)));
+// Un rythme nul, venu d'un fichier modifié, n'a pas de date d'arrivée.
+export const arrivee = (b) => (maintien(b) || !(b.r >= 1e-3) ? null : plus(b.d, Math.ceil((Math.abs(b.v - b.de) / b.r) * 7)));
 export const vitessePour = (b, date) => (Math.abs(b.v - b.de) / Math.max(1, ecart(b.d, date))) * 7;
 export function ligne(b, d) { if (maintien(b)) return b.v; const f = borne((ecart(b.d, d) / 7) * b.r, 0, Math.abs(b.v - b.de)); return b.de + Math.sign(b.v - b.de) * f; }
 // Tous les objectifs, l'ancien compris : chaque journée garde la ligne qui valait ce jour-là.

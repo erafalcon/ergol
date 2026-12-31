@@ -9,7 +9,8 @@ export const seuil = (niv) => 60 * niv * (niv - 1); // points cumulés pour atte
 export const niveau = (pts) => { let n = 1; while (seuil(n + 1) <= pts) n++; return { n, bas: seuil(n), haut: seuil(n + 1), pts, part: (pts - seuil(n)) / (seuil(n + 1) - seuil(n)) }; };
 const essentielles = (W) => (W ? W.seances.filter((s) => !s.fac && s.saut !== 'douleur' && s.saut !== 'maladie').length : null);
 
-// x : { cib, semaines, jours, auj, pauses, fibres(lundi), bonus }
+// x : { cib, semaines, jours, auj, pauses, fibres(lundi), sans, bonus }
+// Chaque journée est jugée avec les cibles qu'elle avait ce jour-là (pm protéines, pr par prise, fb fibres). Changer un réglage ne retire donc pas de points gagnés.
 export function parJour(S, x) {
   const J = {}, g = (d) => (J[d] ||= { e: [], s: [], m: 0, rec: 0, pE: 0, pN: 0 }), W = new Map((x.semaines || []).map((w) => [w.id, w])), N = new Map((x.jours || []).map((j) => [j.id, j])), auj = x.auj;
   for (const e of S.entrees) g(e.d).e.push(e); for (const m of S.mesures) g(m.d).m++;
@@ -22,12 +23,12 @@ export function parJour(S, x) {
     if (M.length) { if (!j.malade) { const s = M.find((y) => codeDe(y) !== 'F') || M[0], prevu = essentielles(P) ?? 5; if (codeDe(s) === 'F') q += POINTS.bonus; else if (v.ess < prevu) { q += POINTS.seance; v.ess++; j.ess = true; } if (M.some((y) => y.exos.some((f) => f.rir != null))) q += POINTS.reserve; if (derM && ecart(derM, d) >= 14) q += POINTS.retour; } derM = d; }
     if (!j.malade && v.sport < 3 && j.s.some((s) => s.type !== 'muscu')) { q += POINTS.sport; v.sport++; } j.pE = Math.min(POINTS.max, q);
     const R = {}; for (const e of j.e) R[e.r] = (R[e.r] || 0) + ((e.p[1] || 0) * e.g) / 100; j.repas = Object.keys(R).length; let k = Math.min(POINTS.repasMax, j.repas * POINTS.repas);
-    if (j.complet && j.e.length) k += POINTS.complete; j.protOk = x.cib.protMin > 0 && j.tot[1] >= x.cib.protMin - 0.5; if (j.protOk) k += POINTS.proteines; j.reparti = x.cib.prise > 0 && Object.values(R).filter((y) => y >= x.cib.prise).length >= 3; if (j.reparti) k += POINTS.repartition;
+    if (j.complet && j.e.length) k += POINTS.complete; const pm = n.pm ?? x.cib.protMin, pr = n.pr ?? x.cib.prise; j.protOk = pm > 0 && j.tot[1] >= pm - 0.5; if (j.protOk) k += POINTS.proteines; j.reparti = pr > 0 && Object.values(R).filter((y) => y >= pr).length >= 3; if (j.reparti) k += POINTS.repartition;
     const sp = j.s.find((s) => s.type === 'sport'); if (sp && j.e.some((e) => e.t >= sp.t1)) k += POINTS.apresSport; if (j.e.length) { if (++v.notes === 5) k += POINTS.regularite; if (derE && ecart(derE, d) >= 14) k += POINTS.retourRepas; derE = d; } j.pN = k; j.actif = j.s.length > 0 || j.e.length > 0 || j.m > 0;
   }
   // Repos respecté, allègement suivi, fibres de la semaine : jugés une fois la journée ou la semaine passée.
   for (const [l, P] of W) { if (!vus[l]) continue; const ds = jours(l, plus(l, 6)); let r = 0; for (const d of ds) { if (d >= auj || (x.depuis && d < x.depuis) || typeJour(d, P, S.seances, null) !== 'repos' || J[d]?.malade) continue; const j = g(d); j.tot ||= [0, 0, 0, 0, 0]; j.repos = true; if (r < 2 && S.seances.some((s) => s.d >= l && s.d <= plus(l, 6))) { j.pE = Math.min(POINTS.max, j.pE + POINTS.repos); r++; } } if (P.allege && plus(l, 6) < auj && vus[l].ess >= Math.max(1, essentielles(P) - 1)) { const j = g(plus(l, 6)); j.tot ||= [0, 0, 0, 0, 0]; j.pE += POINTS.allege; } }
-  if (x.fibres) for (const l in vus) { if (plus(l, 6) >= auj) continue; const c = x.fibres(l), v = jours(l, plus(l, 6)).filter((d) => J[d]?.complet); if (c && v.length >= 4 && v.reduce((a, d) => a + J[d].tot[4], 0) / v.length >= c * 0.97) { const j = g(plus(l, 6)); j.tot ||= [0, 0, 0, 0, 0]; j.pN += POINTS.fibres; } }
+  if (x.fibres) for (const l in vus) { if (plus(l, 6) >= auj) continue; const v = jours(l, plus(l, 6)).filter((d) => J[d]?.complet), c = v.map((d) => N.get(d)?.fb).find((q) => q != null) ?? (x.sans ? null : x.fibres(l)); if (c && v.length >= 4 && v.reduce((a, d) => a + J[d].tot[4], 0) / v.length >= c * 0.97) { const j = g(plus(l, 6)); j.tot ||= [0, 0, 0, 0, 0]; j.pN += POINTS.fibres; } }
   for (const d of x.pauses || []) if (d < auj) { const j = g(d); j.tot ||= [0, 0, 0, 0, 0]; j.pN += POINTS.pause; }
   for (const d in J) { J[d].pts = J[d].pE + J[d].pN; J[d].tenu = !!(J[d].actif || J[d].repos || J[d].malade); } return J;
 }

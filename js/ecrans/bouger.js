@@ -1,6 +1,7 @@
 import { S, D, bilan, corps, mettre, uid, ecrireActif, ecrireReglages, ecrireJour, uP, contexte, preparer, semaine, semaineVue, sansCal, jourDe } from '../store.js';
 import { agir, app, gagner } from '../app.js';
-import { e, ic, bouton, nb, pl, jauge, feuille, avis, relogerAvis, fondre, pasEcrit, demander, confirmer, reculer, ignoreRetour, $ } from '../ui.js';
+import { e, ic, bouton, nb, pl, jauge, feuille, avis, relogerAvis, fondre, pasEcrit, demander, confirmer, unefois, $ } from '../ui.js';
+import { couche } from '../pile.js';
 import { cle, plus, chrono, relatif, dire, lundi } from '../dates.js';
 import { deKg, versKg, rm, meilleur, derniere, typeRecord, nbRecords, repsRecord, volume, nbSeries, allure } from '../calc.js';
 import { retour, son, calme, ressort, NET } from '../fx.js';
@@ -95,7 +96,7 @@ function choisirExo(de, base, zone) {
 
 /* ---------- Séance en cours ---------- */
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
-let M = null, C = null, gros = null, finNote = null, noteT = 0, cleBas = '', cleRep = '', bascule = 0, neuve = null, avantX = 0, verrou = null, tic = null, saisie = { kg: 0, r: 8 }, fini = false, dernierTic = -1;
+let quitterPile = null, M = null, C = null, gros = null, finNote = null, noteT = 0, cleBas = '', cleRep = '', bascule = 0, neuve = null, avantX = 0, verrou = null, tic = null, saisie = { kg: 0, r: 8 }, fini = false, dernierTic = -1;
 const A = () => S.actif, Q = () => A().plan[A().i], EX = () => A().exos[A().i], jourS = () => cle(new Date(A().t0)), corpsS = () => corps(jourS()); // la séance compte pour la semaine où elle a commencé, même passé minuit
 // En séance, un refus d'écriture n'arrête rien : la séance reste en mémoire et la prochaine série réessaie.
 const sauver = async () => { try { await ecrireActif(A()); } catch (x) { pasEcrit(x); } };
@@ -114,13 +115,12 @@ export function ouvrirMission() {
   if (!A() || M) return; M = document.createElement('div'); M.className = 'mission'; M.setAttribute('role', 'dialog'); M.setAttribute('aria-label', 'Séance en cours'); document.body.append(M); document.body.classList.add('en-mission'); fini = false;
   M.innerHTML = `<header class="m-tete"><button class="ib" data-a="reduire" aria-label="Réduire la séance">${ic('bas')}</button><div class="m-t"><output>00:00:00</output><span>${e(A().nom)}</span></div><button class="m-fin" data-a="terminer">Terminer</button></header><div class="ligne-temps" aria-label="Séries de la séance"><div class="piste"></div><i class="repere"></i></div><div class="m-corps"><canvas></canvas><div class="m-rep"></div><div class="m-note" role="status"></div></div><div class="m-bas"><div class="m-etat"></div><div class="m-outils"></div></div>`;
   gros = null; cleBas = cleRep = ''; C = new Corps($('canvas', M), { h: 1.3, y: 0.28 }); eclairer(false); C.chargement.catch(() => {});
-  M.addEventListener('click', clicMission); verrouiller(); defaut(); dessinerMission(true); relogerAvis(); tic = setInterval(battre, 250); battre(); history.pushState({ m: 1 }, '');
+  M.addEventListener('click', clicMission); verrouiller(); defaut(); dessinerMission(true); relogerAvis(); tic = setInterval(battre, 250); battre(); quitterPile = couche(fermerMission);
   M.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: calme() ? 0 : 420, easing: 'cubic-bezier(.16,1,.3,1)' });
 }
-export function fermerMission() { if (!M) return; const m = M, c = C; finirNote(); M = null; gros = null; relogerAvis(); clearInterval(tic); verrou?.release?.(); verrou = null; document.body.classList.remove('en-mission'); m.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: calme() ? 0 : 280, easing: 'cubic-bezier(.7,0,.84,0)', fill: 'forwards' }).onfinish = () => { c?.detruire(); m.remove(); }; if (history.state?.m) reculer(); app.maj(); }
+export function fermerMission() { if (!M) return; const m = M, c = C; finirNote(); M = null; gros = null; relogerAvis(); clearInterval(tic); verrou?.release?.(); verrou = null; document.body.classList.remove('en-mission'); m.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: calme() ? 0 : 280, easing: 'cubic-bezier(.7,0,.84,0)', fill: 'forwards' }).onfinish = () => { c?.detruire(); m.remove(); }; quitterPile?.(); app.maj(); }
 // Un autre onglet a changé ou terminé la séance.
 export const suivreSeance = () => { if (M && !A()) fermerMission(); else if (M) { defaut(); eclairer(); dessinerMission(); } else if (A() && !document.hidden) ouvrirMission(); };
-addEventListener('popstate', () => { if (!ignoreRetour() && M && !history.state?.m && !history.state?.f) fermerMission(); });
 function battre() {
   if (!M || !A()) return; $('.m-t output', M).textContent = chrono((Date.now() - A().t0) / 1000); if (!A().reposFin) return;
   const r = (A().reposFin - Date.now()) / 1000; if (r <= 0) { A().reposFin = 0; sauver(); retour('reposFini'); gros = null; defaut(); dessinerMission(); return; }
@@ -304,8 +304,9 @@ function corrigerSerie(x, y) {
     f.el.addEventListener('click', async (v) => { const b = v.target.closest('button'); if (!b) return; v.stopPropagation(); if (b.dataset.c) { const k = b.dataset.c === 'kg', n = await demander({ titre: k ? 'Charge' : sec ? 'Durée' : 'Répétitions', unite: k ? u : sec ? 's' : 'rép.', valeur: k ? deKg(q.kg, u) : q.r, dec: k ? 1 : 0, ok: 'OK', zero: k, max: k ? 1500 : 600 }); if (n != null) { if (k) q.kg = Math.round(versKg(n, u) * 1000) / 1000; else q.r = Math.round(n); f.maj(); } } else if (b.dataset.a === 'sr-ok') { fait = q; f.fermer(); } else if (b.dataset.a === 'sr-sup') { fait = null; f.fermer(); } });
   });
 }
+// !A() : l'écran se ferme encore, la séance est déjà rangée.
 async function clicMission(v) {
-  const t = v.target.closest('button'); if (!t || t.disabled) return; if (t.closest('.m-bas') && performance.now() - bascule < 180) { v.stopPropagation(); return; } const d = t.dataset; // deux touches rapides ne sautent pas le repos
+  const t = v.target.closest('button'); if (!t || t.disabled || !A() || !M) return; if (t.closest('.m-bas') && performance.now() - bascule < 180) { v.stopPropagation(); return; } const d = t.dataset; // deux touches rapides ne sautent pas le repos
   if (d.rir) { v.stopPropagation(); retour('cran'); A().exos[A().der].rir = +d.rir; await sauver(); t.classList.add('actif'); const z = t.closest('.reserve'); z.inert = true; z.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => { if (!z.isConnected || !M) return; z.style.visibility = 'hidden';  }; return; }
   if (d.val) { v.stopPropagation(); const kg = d.val === 'kg', u = uP(), n = await demander({ titre: kg ? 'Charge' : Q().sec ? 'Durée' : 'Répétitions', unite: kg ? u : Q().sec ? 's' : 'rép.', valeur: kg ? deKg(saisie.kg, u) : saisie.r, dec: kg ? 1 : 0, ok: 'OK', zero: kg, max: kg ? 1500 : 600 }); if (n != null) { if (kg) saisie.kg = versKg(n, u); else saisie.r = Math.round(n); dessinerMission(); } return; }
   if (d.aller) { retour('touche'); A().i = +d.aller; A().reposFin = 0; await sauver(); defaut(); dessinerMission(); return; }
@@ -316,16 +317,17 @@ async function clicMission(v) {
 /* ---------- Cardio et sport ---------- */
 // vieux : une activité déjà au journal, qu'on corrige.
 function libre(type, vieux) {
+  const garde = unefois();
   const L = type === 'cardio' ? D.cardio : D.sports, der = vieux || [...S.seances].reverse().find((s) => s.type === type), auj = cle(), JR = Array.from({ length: 7 }, (_, i) => plus(auj, -i)), mien = type === 'sport' ? S.profil.sport?.id : der?.quoi || (E.aModule(S.profil, 'genou') ? 'velo_stationnaire' : 'marche_exterieur');
   let q = (L.find((x) => x.id === (vieux?.quoi || mien || der?.quoi)) || L[0]).id, tout = false, min = der ? Math.round((der.t1 - der.t0) / 6e4) : null, km = vieux?.cardio?.km || null, rpe = der?.rpe || null, jr = vieux?.d || auj, tete = vieux?.signal === 'commotion'; if (vieux && !JR.includes(vieux.d)) JR.push(vieux.d);
   const f = feuille(() => `<div class="puces defile jours" role="group" aria-label="Quel jour">${JR.map((d, i) => `<button class="puce ${d === jr ? 'actif' : ''}" data-jr="${d}" aria-pressed="${d === jr}">${i < 2 ? relatif(d) : i < 7 ? dire(d, 'semaine')[0].toUpperCase() + dire(d, 'semaine').slice(1) : dire(d)}</button>`).join('')}</div><div class="choisi"><p>${q === mien ? (type === 'sport' ? 'Ton sport' : der ? 'Ton choix habituel' : 'Facile pour commencer') : 'Choisi'}</p><b>${e(L.find((x) => x.id === q).nom)}</b><button class="lien" data-tout>${tout ? 'Fermer la liste' : 'Changer'}</button></div>${tout ? `<div class="puces enroule">${L.map((x) => `<button class="puce ${x.id === q ? 'actif' : ''}" data-q="${x.id}" aria-pressed="${x.id === q}">${e(x.nom)}</button>`).join('')}</div>` : ''}<button class="ligne-champ" data-c="min"><span>Durée</span><b>${min ? `${nb(min)} min` : '<em>À saisir</em>'}</b></button>${type === 'cardio' ? `<button class="ligne-champ" data-c="km"><span>Distance, facultative</span><b>${km ? `${nb(km, 2)} km` : '<em>À saisir</em>'}</b></button>${min && km ? `<p class="saisie-note">Allure : ${allure(min, km)}</p>` : ''}` : ''}<h3>Effort ressenti</h3><div class="echelle-d dix" role="group" aria-label="Effort de 1 à 10">${Array.from({ length: 10 }, (_, i) => `<button data-e="${i + 1}" class="${rpe >= i + 1 ? 'plein' : ''} ${rpe === i + 1 ? 'actif' : ''}" aria-pressed="${rpe === i + 1}" style="--h:${14 + i * 6}px"><i></i>${i + 1}</button>`).join('')}</div><div class="bornes"><span>Très facile</span><span>Maximal</span></div>${type === 'sport' ? `<button class="bascule" role="switch" aria-checked="${tete}" data-tete><span><b>J’ai reçu un coup à la tête</b>${tete ? `<small>${e(D.messages.commotion)}</small>` : ''}</span><i></i></button>` : ''}${bouton('Enregistrer', 'l-ok', { x: min && rpe ? '' : 'disabled' })}`, { titre: type === 'cardio' ? 'Cardio' : 'Sport' });
   f.el.addEventListener('click', async (v) => {
     const t = v.target.closest('button'); if (!t) return; const d = t.dataset; if ('tout' in d) { tout = !tout; retour('touche'); f.maj(); } else if ('tete' in d) { tete = !tete; retour('touche'); f.maj(); } else if (d.jr) { jr = d.jr; retour('touche'); f.maj(); } else if (d.q) { q = d.q; tout = false; retour('touche'); f.maj(); } else if (d.e) { rpe = +d.e; retour('cran'); f.maj(); }
     else if (d.c) { const m = d.c === 'min', n = await demander({ titre: m ? 'Durée' : 'Distance', unite: m ? 'min' : 'km', valeur: m ? min : km, dec: m ? 0 : 2, ok: 'OK', max: m ? 900 : 500 }); if (n) { m ? (min = n) : (km = n); f.maj(); } }
-    else if (d.a === 'l-ok') {
-      v.stopPropagation(); const n = L.find((x) => x.id === q), s = { ...(vieux || { id: uid() }), ...G.horaire(jr, min, vieux), type, quoi: q, nom: n.nom, rpe, ...(type === 'cardio' ? { cardio: { km: km || 0 } } : {}) }; if (tete) s.signal = 'commotion'; else delete s.signal;
+    else if (d.a === 'l-ok') { v.stopPropagation(); await garde(v, async () => {
+      const n = L.find((x) => x.id === q), s = { ...(vieux || { id: uid() }), ...G.horaire(jr, min, vieux), type, quoi: q, nom: n.nom, rpe, ...(type === 'cardio' ? { cardio: { km: km || 0 } } : {}) }; if (tete) s.signal = 'commotion'; else delete s.signal;
       await gagner(() => mettre('seances', s), { sobre: tete }); if (tete && vieux?.signal !== 'commotion') await G.arreter(E.nouveauxArrets(s)); retour(tete ? 'valide' : 'acquis'); f.fermer(); app.maj(); if (tete) { setTimeout(() => consigne(s), 340); return; } avis(vieux ? `${s.nom} : modifié` : `${s.nom}, ${relatif(s.d).toLowerCase()} : ajouté. C’est déjà compté dans ta cible.`);
-    }
+    }); }
   });
 }
 agir({ briefing, fiche, 'seance-du-jour': () => { const c = prochaineCode(); if (c) briefing(c); }, reprendre: ouvrirMission, libre: () => demarrerSeance('Séance libre', []), cardio: () => libre('cardio'), sport: () => libre('sport'), 'voir-seance': (id) => rapport(S.seances.find((s) => s.id === id)), 'sup-seance': async (id) => { const s = S.seances.find((q) => q.id === id); if (await confirmer({ titre: 'Supprimer la séance', texte: 'Les muscles, points et records de cette séance seront retirés.', oui: 'Supprimer', danger: true })) { await G.supprimerSeance(s); document.querySelector('.feuille [data-ferme]')?.click(); app.maj(); avis('Séance supprimée', { action: 'Annuler', faire: async () => { await G.remettreSeance(s); app.maj(); } }); } } });

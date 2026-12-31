@@ -14,6 +14,7 @@ import { reprendre } from './ecrans/photo.js';
 import './ecrans/pesee.js';
 import { morpher } from './morphe.js';
 import { proposerMouvement } from './vivant.js';
+import { demarrer as demarrerPile } from './pile.js';
 const E = { accueil, manger, bouger, progres, niveau }, ORDRE = Object.keys(E), NOMS = { accueil: 'Accueil', manger: 'Repas', bouger: 'Séances', progres: 'Progrès', niveau: 'Niveau' }, racine = $('#app'); let vue = null, trait = null;
 const COURBE = 'cubic-bezier(.16,1,.3,1)';
 let ancienId = null;
@@ -39,8 +40,9 @@ function monter() {
 agir({ aller: (id) => app.aller(id), 'fermer-feuille': () => feuilleOuverte()?.fermer(), 'relancer': () => location.reload() });
 document.addEventListener('ergol', (v) => ACT[v.detail]?.());
 // Deux touches avant la fin de l'écriture ne notent pas deux fois la même chose : le bouton survit maintenant à la mise à jour.
-const UNIQUE = new Set(['copier-hier', 'rapide', 'complete', 'bonus']);
-document.addEventListener('click', (v) => { const t = v.target.closest('[data-a]'); if (!t || t.disabled) return; const [a, ...r] = t.dataset.a.split(':'); if (!ACT[a]) return; if (UNIQUE.has(a) && t.enCours) return; if (t.closest('nav')) retour('cran'); else if (!['rapide', 'copier-hier'].includes(a)) retour('touche'); const q = ACT[a](r.join(':'), t); if (UNIQUE.has(a) && q?.finally) { t.enCours = true; const fin = () => { t.enCours = false; }; q.then(fin, fin); } });
+// Les gestes qui ajoutent quelque chose ignorent aussi un second toucher dans le tiers de seconde.
+const AJOUTS = new Set(['copier-hier', 'rapide', 'complete', 'bonus']), enCours = new Map(), libre = (cle, t, ms) => { const q = enCours.get(cle); return !q || (!q.court && t >= q.fin && t - q.debut >= ms); };
+document.addEventListener('click', (v) => { const t = v.target.closest('[data-a]'); if (!t || t.disabled) return; const [a, ...r] = t.dataset.a.split(':'); if (!ACT[a]) return; const k = t.dataset.a, h = v.timeStamp; if (!libre(k, h, AJOUTS.has(a) ? 350 : 0)) return; if (t.closest('nav')) retour('cran'); else if (!['rapide', 'copier-hier'].includes(a)) retour('touche'); const q = ACT[a](r.join(':'), t); if (q?.then) { const o = { court: true, debut: h, fin: 0 }, fin = () => { o.court = false; o.fin = performance.now(); }; enCours.set(k, o); q.then(fin, fin); } });
 setInterval(() => { for (const n of $$('[data-chrono]')) n.textContent = chrono((Date.now() - n.dataset.chrono) / 1000); }, 1000);
 // Minuit passé, même si l'app est restée ouverte : la nouvelle journée est prête et l'écran suit.
 let jour = cle(); const nouveauJour = () => { if (!vue || jour === cle()) return; jour = cle(); assurer().then(() => app.maj()).catch(pasEcrit); }; setInterval(nouveauJour, 1000);
@@ -48,21 +50,21 @@ let jour = cle(); const nouveauJour = () => { if (!vue || jour === cle()) return
 const suivre = async () => { if (!vue || !perime()) return; await relire(); if (!S.profil) { location.reload(); return; } app.maj(); bouger.suivreSeance(); };
 addEventListener('storage', (v) => { if (v.key === 'ergol.mode') location.reload(); else if (v.key === 'ergol.maj') suivre(); });
 // Un geste ne part jamais de données dépassées : on relit d'abord, puis le même geste est rejoué.
-document.addEventListener('click', (v) => { if (!vue || !perime()) return; v.preventDefault(); v.stopImmediatePropagation(); const t = v.target.closest('button,a'), i = t && $$('button,a').indexOf(t), m = t?.outerHTML; suivre().then(() => { const n = t?.isConnected ? t : $$('button,a')[i]; if (n && (n === t || n.outerHTML === m)) n.click(); }); }, true);
+document.addEventListener('click', (v) => { if (!vue || !perime()) return; v.preventDefault(); v.stopImmediatePropagation(); const t = v.target.closest('button,a'), meme = t && JSON.stringify(t.dataset), txt = t?.textContent; suivre().then(() => { const n = !t ? null : t.isConnected && !t.closest('.sort') ? t : $$('button,a').find((b) => !b.closest('.sort,.part') && JSON.stringify(b.dataset) === meme && b.textContent === txt); if (n && !n.disabled) n.click(); }).catch(pasEcrit); }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) suivre().then(nouveauJour); });
 // Toute écriture refusée finit ici si l'écran ne l'a pas déjà annoncée.
 addEventListener('unhandledrejection', (v) => { if (v.reason instanceof PasEnregistre) { v.preventDefault(); pasEcrit(v.reason); } });
 // L'app ne démarre pas : les données restent accessibles, en fichier ou par la copie d'avant la dernière restauration.
 agir({ 'panne-copie': async () => { const u = URL.createObjectURL(new Blob([JSON.stringify(await brut())], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `ergol-${cle()}.json`; a.click(); }, 'panne-avant': async () => { try { await remplacerTout(await copieAvant()); } catch { /* le redémarrage dira si ça tient */ } location.reload(); } });
 
-addEventListener('pointerdown', preparerSon, { once: true });
+demarrerPile(); addEventListener('pointerdown', preparerSon, { once: true });
 (async () => {
   try {
     await chargerDonnees(); await ouvrirEtat(); suivreCalme();
     if (!S.profil) { document.documentElement.classList.add('pret'); accueillir(racine, () => { ecrireReglages({ semaineVue: S.reglages.semaineVue || lundi(cle()) }); monter(); }); }
     else { if (!S.reglages.semaineVue) await ecrireReglages({ semaineVue: lundi(cle()) }); monter(); document.documentElement.classList.add('pret'); }
     setTimeout(() => chargerAliments().then(() => indexer(D.aliments)).catch(() => {}), 1500);
-  } catch (x) { console.error(x); const lu = !!S.pret, av = lu && (await copieAvant().catch(() => null)); racine.innerHTML = `<main class="panne">${ic('alerte', 40)}<h1>Ergol n’a pas pu démarrer</h1><p>${x?.name === 'InvalidStateError' || x?.name === 'SecurityError' ? 'Le navigateur bloque le stockage. Quitte la navigation privée, puis réessaie.' : lu ? 'Une donnée enregistrée bloque l’affichage. Garde une copie de tes données avant d’aller plus loin.' : 'Un fichier manque. Vérifie ta connexion, puis réessaie. Tes données ne sont pas touchées.'}</p><button class="b b1" data-a="relancer"><span>Réessayer</span></button>${lu ? '<button class="b b2" data-a="panne-copie"><span>Garder une copie de mes données</span></button>' : ''}${av ? '<button class="b b2" data-a="panne-avant"><span>Revenir aux données d’avant la restauration</span></button>' : ''}</main>`; }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') { const neuf = !navigator.serviceWorker.controller; let parti = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (!neuf && !parti) { parti = true; location.reload(); } });
+  } catch (x) { console.error(x); const lu = !!S.pret, av = lu && (await copieAvant().catch(() => null)); racine.innerHTML = `<main class="panne">${ic('alerte', 40)}<h1>Ergol n’a pas pu démarrer</h1><p>${x?.name === 'VersionError' ? 'Tes données viennent d’une version plus récente d’Ergol. Elles sont intactes. Recharge la page, avec une connexion, pour retrouver cette version.' : x?.name === 'TimeoutError' ? 'Le stockage du téléphone ne répond pas. Ferme Ergol au complet, puis rouvre-le. Tes données ne sont pas touchées.' : x?.name === 'InvalidStateError' || x?.name === 'SecurityError' ? 'Le navigateur bloque le stockage. Quitte la navigation privée, puis réessaie.' : lu ? 'Une donnée enregistrée bloque l’affichage. Garde une copie de tes données avant d’aller plus loin.' : 'Un fichier manque. Vérifie ta connexion, puis réessaie. Tes données ne sont pas touchées.'}</p><button class="b b1" data-a="relancer"><span>Réessayer</span></button>${lu ? '<button class="b b2" data-a="panne-copie"><span>Garder une copie de mes données</span></button>' : ''}${av ? '<button class="b b2" data-a="panne-avant"><span>Revenir aux données d’avant la restauration</span></button>' : ''}</main>`; }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') { const neuf = !navigator.serviceWorker.controller; let parti = false, premier = neuf; navigator.serviceWorker.addEventListener('controllerchange', () => { if (premier) { premier = false; return; } if (!parti) { parti = true; location.reload(); } }); // la toute première prise en main n'est pas une mise à jour
     const r = await navigator.serviceWorker.register('sw.js').catch(() => null); if (!r) return; const dire = (w) => avis('Nouvelle version prête', { action: 'Installer', faire: () => w.postMessage('installer') }); if (r.waiting && !neuf) dire(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) dire(w); }); }); }
 })();

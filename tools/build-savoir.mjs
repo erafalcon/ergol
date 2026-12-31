@@ -59,6 +59,13 @@ ecrire('programmes.json', { colonnes: COL, duree: pr.modele_duree, listes, progr
 /* ---------- Muscles ---------- */
 ecrire('muscles.json', { comptage: { serie_directe: mu.comptage.serie_directe, serie_indirecte: mu.comptage.serie_indirecte }, sport: ['quadriceps', 'ischios', 'fessiers', 'adducteurs', 'mollets'], muscles: mu.muscles.map(({ id, nom, vue, dose_semaine }) => ({ id, nom, vue, dose_semaine })), compteurs_non_visibles: mu.compteurs_non_visibles.map(({ id, nom, dose_semaine }) => ({ id, nom, dose_semaine })) });
 
+/* ---------- Décisions de l'app qui l'emportent sur le savoir d'origine ----------
+   Les fichiers des experts peuvent dater d'avant une décision. Ces lignes la gardent, peu importe ce qu'ils disent, et l'écriture s'arrête si un verrou revenait. */
+const DECISIONS = { autre_condition: { effet: ['aucune_cible_liquides'], message: 'Si un professionnel te suit, montre-lui ton plan à l’occasion.' } }; // cœur, tension, autre suivi : un rappel, jamais un verrou
+const VERROUS = ['aucun_deficit', 'aucune_cible', 'mode_sans_calories', 'aucun_cyclage_glucides'], drapeaux = rn.drapeaux.map((d) => ({ ...d, ...DECISIONS[d.id] }));
+for (const id of Object.keys(DECISIONS)) { const d = drapeaux.find((x) => x.id === id) || stop(`Drapeau absent : ${id}`); if (d.effet.some((x) => VERROUS.includes(x))) stop(`Verrou interdit sur ${id}`); }
+for (const [id, x] of [['trouble_alimentaire', 'aucune_cible'], ['maladie_renale', 'aucune_cible'], ['grossesse_allaitement', 'aucune_cible'], ['moins_18', 'aucune_cible'], ['diabete_traite', 'aucun_deficit'], ['poids_insuffisant', 'aucun_deficit']]) if (!drapeaux.find((d) => d.id === id)?.effet.includes(x)) stop(`Protection perdue : ${id}, ${x}`);
+
 /* ---------- Règles : paramètres lus par le code, messages et renvois vers les sources ---------- */
 const P = (id) => nut(id).parametres, C = (id) => regle(id).calcul;
 const msg = Object.fromEntries([...re.regles, ...rn.regles, ...rn.drapeaux].filter((r) => r.message).map((r) => [r.id === 'plateau' ? (rn.regles.includes(r) ? 'plateau_poids' : 'plateau_force') : r.id, r.message]));
@@ -82,7 +89,7 @@ ecrire('regles.json', {
     deficit: P('deficit').deficit_pct, deficit_max: P('deficit').deficit_max_kcal, prudent: P('deficit').deficit_prudent, imc_deficit: P('deficit').imc_min_deficit, stabilisation: P('grande_perte_recente').facteur_depart, surplus: P('grande_perte_recente').surplus_max_pct,
     plancher: P('plancher_calorique').plancher_sexe, seuil_maintien: P('plancher_calorique').seuil_maintien, ref: P('poids_reference'), prot: P('proteines'), prises: P('repartition_proteines'), lipides: P('lipides'), glucides_min: P('glucides').minimum_g, jour: P('glucides_par_jour'), fibres: P('fibres'),
     rythme: P('rythme_perte'), adaptatif: P('ajustement_adaptatif'), rapide: P('perte_trop_rapide').ajout_kcal, plateau: P('plateau'), recomposition: P('recomposition'), peau: P('peau_relachee'), pause: P('pause_maintien'), eau_jours: P('nouveau_depart_eau').suspension_jours,
-    drapeaux: Object.fromEntries(rn.drapeaux.map((d) => [d.id, { effet: d.effet, message: d.message }])),
+    drapeaux: Object.fromEntries(drapeaux.map((d) => [d.id, { effet: d.effet, message: d.message }])),
   },
   messages,
   douleur: ar.douleur.pendant,

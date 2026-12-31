@@ -2,7 +2,7 @@ import { S, D, mettre, oter, uid, chargerAliments, ecrireReglages, ecrireJour, j
 import { suggerer, habitudes } from '../nutrition.js';
 import { TYPE } from './plan.js';
 import { agir, app, gagner, REPAS, repasDuMoment, aliment } from '../app.js';
-import { e, ic, bouton, rond, num, nb, jauge, feuille, avis, demander, clavier, taper, lireNb, attente, $ } from '../ui.js';
+import { e, ic, bouton, rond, num, nb, jauge, feuille, avis, demander, clavier, taper, lireNb, attente, unefois, $ } from '../ui.js';
 import { cle, plus, relatif } from '../dates.js';
 import { macros, somme } from '../calc.js';
 import { retour } from '../fx.js';
@@ -55,10 +55,10 @@ function moment() {
 }
 const ALL = { ble: 'blé', lait: 'lait', oeufs: 'œufs', poisson: 'poisson', sesame: 'sésame', soya: 'soya', noix: 'noix', arachides: 'arachides', crustaces: 'crustacés', moutarde: 'moutarde' };
 export async function idees() {
-  let mo = moment(), r = repasDuMoment(), pret = !!D.aliments; const t = () => somme(S.entrees.filter((x) => x.d === cle())), sc = sansCal();
+  const garde = unefois(); let mo = moment(), r = repasDuMoment(), pret = !!D.aliments; const t = () => somme(S.entrees.filter((x) => x.d === cle())), sc = sansCal();
   const choix = () => { const c = cibleDu(cle()), k = c.sans ? { ...mesCibles(), kcal: 2000, prot: 100, glu: 240, lip: 65 } : c, v = t(), h = new Date().getHours(), rest = h < 11 ? 3 : h < 15 ? 2 : 1; return suggerer(D.modeles, { reste: [Math.max(0, k.kcal - v[0]), Math.max(0, k.prot - v[1]), k.glu - v[2], k.lip - v[3]], r, moment: mo, evites: S.reglages.evites || [], vege: S.reglages.vege, repasRestants: rest, fibres: true }, 4); };
   const f = feuille(() => { if (!pret) return attente('Chargement de la table des aliments'); const L = choix(), v = t(), c = cibleDu(cle()); return `<div class="collant"><div class="puces">${Object.entries(REPAS).map(([k, n]) => `<button class="puce ${k === r ? 'actif' : ''}" data-r="${k}" aria-pressed="${k === r}">${n}</button>`).join('')}</div></div><p class="texte petit">${mo === 'avant' ? 'Tu bouges bientôt : des glucides faciles à digérer, peu de gras.' : mo === 'apres' ? 'Après l’effort : des glucides et des protéines, sans urgence.' : ''}${sc || c.kcal == null ? '' : ` Il te reste ${nb(Math.max(0, c.kcal - v[0]))} kcal et ${nb(Math.max(0, c.prot - v[1]))} g de protéines.`}</p>${L.length ? `<ul>${L.map((m) => `<li class="idee"><div><b>${e(m.nom)}</b>${sc ? '' : `<small>${nb(m.t[0])} kcal · ${nb(m.t[1])} g prot. · ${nb(m.t[2])} g gluc.</small>`}<small>${m.min} min. ${e(m.note)}</small><small class="all">${m.allergenes.length ? `Contient : ${m.allergenes.map((a) => ALL[a] || a).join(', ')}` : ''}</small></div><button class="ib plus" data-idee="${m.id}" aria-label="Ajouter ${e(m.nom)}">${ic('plus')}</button></li>`).join('')}</ul>` : '<p class="rien">Aucun repas ne passe tes filtres. Change-les dans Réglages, Affichage et repas.</p>'}`; }, { titre: 'Idées de repas', plein: true });
-  f.el.addEventListener('click', async (v) => { const b = v.target.closest('button'); if (!b) return; if (b.dataset.r) { r = b.dataset.r; retour('touche'); f.maj(); } else if (b.dataset.idee) { const m = D.modeles.find((x) => x.id === b.dataset.idee); f.fermer(); await ajouter(items(m).map((x) => faire({ id: x.f, n: x.n, p: x.p }, x.g, r, cle()))); } });
+  f.el.addEventListener('click', async (v) => { const b = v.target.closest('button'); if (!b) return; if (b.dataset.r) { r = b.dataset.r; retour('touche'); f.maj(); } else if (b.dataset.idee) { await garde(v, async () => { const m = D.modeles.find((x) => x.id === b.dataset.idee); await ajouter(items(m).map((x) => faire({ id: x.f, n: x.n, p: x.p }, x.g, r, cle()))); f.fermer(); }); } });
   if (!pret) try { await chargerAliments(); indexer(D.aliments); pret = true; f.maj(); } catch { f.el.innerHTML = '<p class="rien erreur">La table des aliments n’a pas pu être chargée. Réessaie.</p>'; }
 }
 const items = (m) => m.items.map(([c, gr]) => { const a = D.aliment.get(`fcen:${c}`); return { f: a.id, n: a.n, g: gr, p: a.p }; });
@@ -90,21 +90,21 @@ const charger = () => { if (!D.aliments) chargerAliments().then(() => { indexer(
 export function ouvrirAjout(o = {}) {
   etat = { r: o.r || repasDuMoment(), q: '', onglet: 'souvent' }; ajoutes = new Set(); jourVu(); if (app.ecran !== 'manger') jour = cle();
   fA = feuille(() => `<div class="collant"><div class="puces">${Object.entries(REPAS).map(([k, n]) => `<button class="puce ${k === etat.r ? 'actif' : ''}" data-r="${k}" aria-pressed="${k === etat.r}">${n}</button>`).join('')}</div><label class="champ">${ic('chercher', 22)}<input id="cherche" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Chercher un aliment" aria-label="Chercher un aliment"><button type="button" class="ib" data-a="code" aria-label="Lire un code-barres">${ic('code')}</button></label><div class="acces">${sansCal() ? '' : `<button class="b b2" data-acces="macros">${ic('macros', 22)}<span>Macros</span></button>`}<button class="b b2" data-acces="photo">${ic('photo', 22)}<span>Photo</span></button></div><div class="onglets" role="tablist">${[['souvent', 'Souvent'], ['repas', 'Repas complets'], ['miens', 'Mes aliments']].map(([k, n]) => `<button role="tab" aria-selected="${k === etat.onglet}" data-onglet="${k}">${n}</button>`).join('')}</div></div><div class="resultats">${listeAjout()}</div>`, { titre: 'Ajouter', plein: true, surFermer: () => { fA = null; app.maj(); } });
-  charger();
+  charger(); const garde = unefois();
   const sync = () => { for (const b of fA.el.querySelectorAll('[data-r]')) { const a = b.dataset.r === etat.r; b.classList.toggle('actif', a); b.setAttribute('aria-pressed', a); } for (const b of fA.el.querySelectorAll('[data-onglet]')) b.setAttribute('aria-selected', b.dataset.onglet === etat.onglet && !etat.q); maj(); };
   fA.el.addEventListener('input', (v) => { if (v.target.id === 'cherche') { etat.q = v.target.value; sync(); fA.el.scrollTop = 0; } });
   fA.el.addEventListener('click', async (v) => {
     const t = v.target.closest('button'); if (!t) return; const d = t.dataset;
     if (d.acces) { retour('touche'); const ctx = { r: etat.r, d: jour }; d.acces === 'macros' ? entrerMacros(ctx) : prendrePhoto(ctx); } else if (d.r) { retour('touche'); etat.r = d.r; sync(); } else if (d.onglet) { retour('touche'); etat.onglet = d.onglet; etat.q = ''; fA.el.querySelector('#cherche').value = ''; sync(); }
-    else if (d.vite) { const a = trouver(d.vite); await ajouter([faire(a, +d.g, etat.r, jour)]); ajoutes.add(a.id); t.classList.add('fait'); t.innerHTML = ic('ok'); }
-    else if (d.al) { retour('touche'); const a = trouver(d.al); if (a.tot && !sansCal()) { const y = await saisie({ titre: e(a.n), v: valeurs({ p: a.p, g: 100 }), n: a.n, jour, ok: 'Ajouter' }); if (y && y !== 'sup') { await ajouter([{ ...faire({ ...a, n: y.n || a.n, p: y.v[0] == null ? a.p : y.v }, 100, etat.r, jour) }]); fA?.fermer(); } } else portion(a, +d.g); }
-    else if (d.repas) { const its = lots.get(d.repas); await ajouter(its.map((x) => faire(copie(x), x.g, etat.r, jour))); fA?.fermer(); }
+    else if (d.vite) await garde(v, async () => { const a = trouver(d.vite); await ajouter([faire(a, +d.g, etat.r, jour)]); ajoutes.add(a.id); t.classList.add('fait'); t.innerHTML = ic('ok'); });
+    else if (d.al) { retour('touche'); const a = trouver(d.al); if (a.tot && !sansCal()) { const y = await saisie({ titre: e(a.n), v: valeurs({ p: a.p, g: 100 }), n: a.n, jour, ok: 'Ajouter', garder: (q) => ajouter([{ ...faire({ ...a, n: q.n || a.n, p: q.v[0] == null ? a.p : q.v }, 100, etat.r, jour) }]) }); if (y && y !== 'sup') fA?.fermer(); } else portion(a, +d.g); }
+    else if (d.repas) await garde(v, async () => { const its = lots.get(d.repas); await ajouter(its.map((x) => faire(copie(x), x.g, etat.r, jour))); fA?.fermer(); });
   });
 }
 
 /* ---------- Portion : pavé au gramme, macros en direct ---------- */
 export function portion(a, g, entree) {
-  let txt = nb(g, 1).replace(/\s/g, ''), neuf = true; const v = () => lireNb(txt) || 0;
+  const garde = unefois(), txt0 = nb(g, 1).replace(/\s/g, ''); let txt = txt0, neuf = true; const v = () => (txt === txt0 ? g : lireNb(txt) || 0);
   const m = (i) => macros(a.p, v())[i], fav = () => (S.reglages.favoris || []).includes(a.id);
   const nul = [1, 2, 3, 4].filter((i) => a.p[i] == null).map((i) => LIB[i].toLowerCase());
   const pors = [...(a.por || []).map(([n, gr]) => [gr, n.replace(/ du guide alimentaire = \d+ ?g$/, ' du guide alimentaire')]), [100, '100 g']].filter((x, i, t) => t.findIndex((y) => y[0] === x[0]) === i).slice(0, 14);
@@ -116,9 +116,9 @@ export function portion(a, g, entree) {
     const t = ev.target.closest('button'); if (!t) return; const d = t.dataset;
     if (d.k) { retour('cran'); txt = taper(txt, d.k, neuf); neuf = false; $('.saisie', f.el).classList.remove('neuf'); maj2(); }
     else if (d.por) { retour('touche'); txt = nb(+d.por, 1).replace(/\s/g, ''); neuf = true; $('.saisie', f.el).classList.add('neuf'); maj2(); }
-    else if ('fav' in d) { const l = new Set(S.reglages.favoris || []), on = !l.has(a.id); on ? l.add(a.id) : l.delete(a.id); await ecrireReglages({ favoris: [...l] }); retour(on ? 'valide' : 'retire'); t.classList.toggle('oui', on); t.setAttribute('aria-pressed', on); }
+    else if ('fav' in d) { const on = !fav(); await ecrireReglages((r) => ({ favoris: [...(r.favoris || []).filter((x) => x !== a.id), ...(on ? [a.id] : [])] })); retour(on ? 'valide' : 'retire'); t.classList.toggle('oui', on); t.setAttribute('aria-pressed', on); }
     else if ('sup' in d) { await oter('entrees', entree.id); f.fermer(); await degeler(entree.d); retour('retire'); app.maj(); avis(`${a.n} : retiré`, { action: 'Annuler', faire: async () => { await mettre('entrees', entree); app.maj(); } }); }
-    else if (d.a === 'portion-ok') { ev.stopPropagation(); if (f.enCours) return; f.enCours = true; S1.fondre(); try { if (entree) { await gagner(() => mettre('entrees', { ...entree, g: v() })); retour('valide'); app.maj(); } else { await ajouter([faire(a, v(), etat.r, jour)]); ajoutes.add(a.id); maj(); } } finally { f.enCours = false; } f.fermer(); }
+    else if (d.a === 'portion-ok') { ev.stopPropagation(); await garde(ev, async () => { S1.fondre(); if (entree) { await gagner(() => mettre('entrees', { ...entree, g: v() })); retour('valide'); app.maj(); } else { await ajouter([faire(a, v(), etat.r, jour)]); ajoutes.add(a.id); maj(); } f.fermer(); }); }
   });
 }
 
@@ -138,7 +138,7 @@ export function creer(pre = {}) {
 agir({
   idees, complete: async () => { const on = !jourDe(jour)?.complet; await gagner(() => ecrireJour(jour, { complet: on || undefined })); retour(on ? 'valide' : 'retire'); app.maj(); }, faim: async (v) => { await ecrireJour(jour, { faim: +v }); app.maj(); },
   ajouter: () => ouvrirAjout(), 'ajouter-reessai': () => { maj(); charger(); }, creer: () => creer(),
-  rapide: (a) => { const [id, g] = a.split('|'); ajouterRapide(id, +g); },
+  rapide: (a) => { const [id, g] = a.split('|'); return ajouterRapide(id, +g); },
   jour: (n) => { const k = plus(jour, +n); if (k <= cle()) { jour = k; app.maj(+n); } },
   editer: (id) => { const x = S.entrees.find((q) => q.id === id); if (x && !sansCal() && (x.tot || /^main:/.test(x.f))) { modifierMacros(x).then(async (q) => { if (q !== 'sup') return; await oter('entrees', x.id); await degeler(x.d); retour('retire'); app.maj(); avis(`${x.n} : retiré`, { action: 'Annuler', faire: async () => { await mettre('entrees', x); app.maj(); } }); }); return; } if (x) { etat.r = x.r; portion({ ...(aliment(x.f) || {}), id: x.f, n: x.n, p: x.p }, x.g, x); } },
   'copier-hier': async (r) => { const h = S.entrees.filter((x) => x.d === plus(jour, -1) && x.r === r && !x.ac); await ajouter(h.map((x) => faire(copie(x), x.g, r, jour))); },

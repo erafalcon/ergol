@@ -207,7 +207,7 @@ export function prescrire(P, D, code, ctx) {
   const sportLe = (d) => W?.sport?.includes(d) || H.some((q) => q.type === 'sport' && q.d === d && (q.rpe ?? 7) >= 7), veilleSport = auj && (sportLe(plus(auj, -1)) || (jourSem(auj) === 0 && joursSport(P).includes(6) && (P.depuis || '') < auj));
   if (veilleSport && s.jambes) M.push({ id: 'lendemain', f: R.lendemain_sport.series, rir: R.lendemain_sport.rir, bas: 1 });
   if ((ctx.prudent || (auj && sportLe(plus(auj, 1)))) && s.jambes) M.push({ id: 'veille', f: R.lendemain_sport.series, rir: R.lendemain_sport.rir, bas: 1 });
-  const facile = (P.sante || []).includes('coeur') && !P.avis; if (facile) M.push({ id: 'depistage', rir: 2 });
+  const facile = (P.sante || []).includes('coeur') && !P.chargesNormales; if (facile) M.push({ id: 'depistage', rir: 2 });
   // Une région qui revient d'un arrêt : une première séance facile.
   const revient = auj ? Object.entries(P.levees || {}).filter(([k, d]) => ecart(d, auj) < 60 && !H.some((q) => q.type === 'muscu' && q.d >= d && (q.exos || []).some((f) => f.s.length && !f.ech && D.exo[f.x] && touche(D.exo[f.x], k)))).map(([k]) => k) : [], sur = (X) => revient.some((k) => touche(X, k)); if (revient.length) M.push({ id: 'retour_arret', f: R.maladie.series, rir: R.maladie.rir, sur });
   // Une seule réduction de séries : la plus forte. Les réserves ne s'additionnent pas : la plus grande.

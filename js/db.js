@@ -2,10 +2,18 @@
 export const BASE = { reel: 'ergol', demo: 'ergol-demo' };
 const MAGASINS = ['entrees', 'seances', 'mesures', 'aliments', 'repas', 'semaines', 'jours', 'photos', 'kv'];
 const p = (r) => new Promise((ok, non) => { r.onsuccess = () => ok(r.result); r.onerror = () => non(r.error); });
-export async function ouvrir(nom) {
+// Avant la première ouverture par la version 3, une copie des données telles quelles est posée dans la même transaction : ou tout y est, ou rien n'a changé.
+const AVANT_MAJ = 'avantMaj';
+function copier(r, le) {
+  const t = r.transaction, noms = MAGASINS.filter((m) => m !== 'kv' && m !== 'photos' && r.result.objectStoreNames.contains(m)), o = { le }; if (!t?.objectStore) return; let reste = noms.length + 2;
+  const fini = () => { if (--reste || !o.profil) return; for (const [k, v] of [[AVANT_MAJ, o], [`${AVANT_MAJ}Le`, { le }]]) { const q = t.objectStore('kv').put({ k, v }); if (q) q.onerror = (e) => { e.preventDefault(); e.stopPropagation(); }; } }; // téléphone plein : la mise à jour continue sans copie, rien n'est réécrit
+  for (const m of noms) { const q = t.objectStore(m).getAll(); q.onsuccess = () => { o[m] = q.result; fini(); }; } for (const k of ['profil', 'reglages']) { const q = t.objectStore('kv').get(k); q.onsuccess = () => { o[k] = q.result?.v; fini(); }; }
+}
+export async function ouvrir(nom, le = '') {
   const r = indexedDB.open(nom, 3); // 2 : plans de semaine et journées. 3 : photos de repas. Seuls les magasins absents sont créés, rien n'est réécrit
-  r.onupgradeneeded = () => { for (const m of MAGASINS) if (!r.result.objectStoreNames.contains(m)) r.result.createObjectStore(m, { keyPath: m === 'kv' ? 'k' : 'id' }); };
-  const b = await p(r);
+  r.onupgradeneeded = (e) => { const vieux = e?.oldVersion > 0; for (const m of MAGASINS) if (!r.result.objectStoreNames.contains(m)) r.result.createObjectStore(m, { keyPath: m === 'kv' ? 'k' : 'id' }); if (vieux) copier(r, le); };
+  // Certains navigateurs ne répondent jamais : au bout de 10 secondes, on le dit au lieu de laisser un écran noir.
+  let muet; const b = await Promise.race([p(r), new Promise((_, non) => { muet = setTimeout(() => non(new DOMException('stockage muet', 'TimeoutError')), 1e4); })]).finally(() => clearTimeout(muet));
   b.onversionchange = () => b.close();
   const fini = (t) => new Promise((ok, non) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => non(t.error); });
   // Tout ou rien : si une écriture est refusée en chemin, les précédentes sont annulées.

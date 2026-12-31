@@ -10,10 +10,10 @@ export function convertir(code, j) {
   const p = j.product, n = p.nutriments || {}, v = (k) => { const x = parseFloat(n[k]); return Number.isFinite(x) && x >= 0 ? x : null; };
   let kcal = v('energy-kcal_100g'); if (kcal == null) { const kj = v('energy-kj_100g') ?? v('energy_100g'); if (kj != null) kcal = Math.round(kj / 4.184); }
   const m = [kcal, v('proteins_100g'), v('carbohydrates_100g'), v('fat_100g'), v('fiber_100g')];
-  const nom = [p.product_name_fr || p.product_name, (p.brands || '').split(',')[0]].filter(Boolean).join(', ') || `Produit ${code}`;
+  const nom = [p.product_name_fr || p.product_name, (p.brands || '').split(',')[0]].filter((x) => x && typeof x === 'string').join(', ').slice(0, 120).trim() || `Produit ${code}`;
   // Une fiche remplie par le public peut contenir une faute de frappe : rien au-delà de ce que 100 g peuvent contenir.
   if (m.slice(0, 4).some((x) => x == null) || m[0] > 900 || m.slice(1).some((x) => x > 100) || m[1] + m[2] + m[3] > 105) return { incomplet: true, n: nom };
-  const g = parseFloat(p.serving_quantity); return { a: { id: `off:${code}`, n: nom, p: m, por: g > 0 ? [['1 portion', g]] : [], g0: g > 0 ? g : 100 } };
+  const q = parseFloat(p.serving_quantity), g = q > 0 && q <= 5000 ? q : 0; return { a: { id: `off:${code}`, n: nom, p: m, por: g > 0 ? [['1 portion', g]] : [], g0: g > 0 ? g : 100 } };
 }
 export async function trouverCode(code) {
   const c = S.aliments.find((a) => a.id === `off:${code}`); if (c) return { a: c, cache: true };

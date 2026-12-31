@@ -4,12 +4,13 @@ import { agir, app, gagner } from '../app.js';
 import { e, bouton, nb, nbf, signe, demander, feuille, avis, $ } from '../ui.js';
 import { cle, deCle, plus, dire, lundi, jours } from '../dates.js';
 import { deKg, versKg, points, moyenneMobile, volume } from '../calc.js';
+import { BORNES } from '../sauvegarde.js';
 import { retour } from '../fx.js';
 import { Graphe } from '../graphe.js';
 import { Corps } from '../corps.js';
 import { CourbePoids } from '../vues.js';
 import { peser as peserPoids, donneesCourbe, phrase, resumeBut, pesees } from './pesee.js';
-let onglet = 'corps', plage = 84, comparer = false, mes = 'poids', mac = 1, exo = null, G = null, mini = null;
+let onglet = 'corps', plage = 84, comparer = false, mes = 'poids', mac = 1, exo = null, G = null;
 let tourSem = 0; const FROID = '#7cc7ff', FEU = '#ff6a2b', BLANC = '#f5f7f8', GRIS = 'rgba(245,247,248,.42)', images = new Map();
 const CHAMPS = { poids: 'Poids', taille: 'Tour de taille', poitrine: 'Poitrine', bras: 'Bras', cuisse: 'Cuisse', hanches: 'Hanches', cou: 'Cou' };
 const U = (c) => (c === 'poids' ? uP() : uL()), aff = (c, v) => (c === 'poids' ? deKg(v, uP()) : deL(v)), sto = (c, v) => (c === 'poids' ? versKg(v, uP()) : versL(v));
@@ -41,7 +42,12 @@ export function apres(el) {
   G?.detruire?.(); G = surPoids() ? new CourbePoids($('.g-zone', el), (i) => tetePoids(el, i)) : new Graphe($('.g-zone', el), (i) => tete(el, i)); surPoids() ? tracerPoids(el) : tracer(el);
   const sem = []; for (let k = lundi(cle()), i = 0; i < 12; i++, k = plus(k, -7)) if (!i || S.seances.some((s) => s.d >= k && s.d <= plus(k, 6))) sem.push(corps(k, !i));
   $('.semaines', el).innerHTML = sem.map((w, i) => `<figure><div class="deux" data-s="${i}"></div><figcaption><b>${w.n}<small> / ${w.total}</small></b>${i ? `Sem. du ${dire(w.lundi)}` : 'Cette semaine'}</figcaption></figure>`).join('');
-  const mien = ++tourSem; setTimeout(async () => { if (mien !== tourSem) return; for (let i = 0; i < sem.length; i++) { const d = $(`[data-s="${i}"]`, el), c = JSON.stringify(sem[i].A); if (mien !== tourSem || !d?.isConnected) return; if (!images.has(c)) { try { if (!mini || mini.gl?.isContextLost()) { mini = new Corps(document.createElement('canvas'), { auto: false, tournable: false, h: 1.84 }); await mini.chargement; } } catch { mini?.detruire(); mini = null; return; } await new Promise((r) => setTimeout(r, 30)); if (mien !== tourSem || !mini?.pret) return; images.set(c, [0, 1].map((dos) => mini.image(sem[i].A, !!dos, 148, 340))); } d.innerHTML = images.get(c).map((s, k) => `<img src="${s}" width="74" height="170" alt="${k ? 'Dos' : 'Face'}">`).join(''); } mini?.detruire(); mini = null; }, 380);
+  // Chaque dessin a sa propre vue 3D : changer d'onglet en plein calcul ne la retire plus à celui d'après.
+  const mien = ++tourSem; setTimeout(async () => {
+    let c = null; try {
+      for (let i = 0; i < sem.length; i++) { const d = $(`[data-s="${i}"]`, el), k = JSON.stringify(sem[i].A); if (mien !== tourSem || !d?.isConnected) return; if (!images.has(k)) { if (!c) { c = new Corps(document.createElement('canvas'), { auto: false, tournable: false, h: 1.84 }); await c.chargement; } await new Promise((r) => setTimeout(r, 30)); if (mien !== tourSem || !c.pret) return; images.set(k, [0, 1].map((dos) => c.image(sem[i].A, !!dos, 148, 340))); } d.innerHTML = images.get(k).map((s, n) => `<img src="${s}" width="74" height="170" alt="${n ? 'Dos' : 'Face'}">`).join(''); }
+    } catch { /* sans 3D, les chiffres suffisent */ } finally { c?.detruire(); }
+  }, 380);
 }
 function tracerPoids(el) { G.donner(donneesCourbe(plage, false)); tetePoids(el, null); }
 function tetePoids(el, i) { const o = G.o, q = i == null ? o.T.at(-1) : o.T[i], h = $('.g-tete', el), [a, b] = phrase(), br = i == null ? null : o.P.find((x) => x.d === q.d); $('h2', h).textContent = i == null ? 'Tendance du poids' : dire(q.d, 'long'); $('b', h).innerHTML = `${nbf(q.v)}<small> ${o.u}</small>`; $('span', h).textContent = i == null ? '' : br ? `pesée : ${nbf(br.v)}` : ''; $('p', h).textContent = i == null ? `${a.replace(/^Tendance : [^.]*\.\s*/, '')} ${b}`.trim() : 'Moyenne des 7 derniers jours'; }
@@ -51,7 +57,7 @@ function tracer(el) {
   const lg = [{ pts: q.l, c: q.c, type: q.barres ? 'barres' : 'ligne' }]; if (q.br) lg.push({ pts: q.br, c: GRIS, type: 'points' }); if (comparer && q.av?.length) lg.push({ pts: q.av, c: GRIS, type: 'ligne', tirets: 1 });
   const g0 = G; requestAnimationFrame(() => g0 === G && G.donner({ de, a: cle(), lignes: lg, cible: q.cible, zero: q.zero, pas: q.barres, fmt: (x) => nb(x, q.d && Math.abs(x) < 100 ? 1 : 0), titre: `${q.titre}. ${q.note}` }));
 }
-async function peser(champ = 'poids') { if (champ === 'poids') return peserPoids(); const der = points(S.mesures, champ).pop(), r = await demander({ titre: champ === 'poids' ? 'Ton poids' : CHAMPS[champ], unite: U(champ), valeur: der ? aff(champ, der.v) : '', note: der ? `Dernière mesure : ${nb(aff(champ, der.v), 1)} ${U(champ)}, ${dire(der.d)}` : '', min: 1, max: 900, choix: [[cle(), 'Aujourd’hui'], [plus(cle(), -1), 'Hier']] }), v = r?.v; if (!v) return false; const d = r.choix, m = S.mesures.find((x) => x.d === d); await gagner(() => mettre('mesures', { ...(m || { id: uid(), d, t: d === cle() ? Date.now() : deCle(d).getTime() }), [champ]: Math.round(sto(champ, v) * 1000) / 1000 })); app.maj(); return true; }
+async function peser(champ = 'poids') { if (champ === 'poids') return peserPoids(); const der = points(S.mesures, champ).pop(), r = await demander({ titre: champ === 'poids' ? 'Ton poids' : CHAMPS[champ], unite: U(champ), valeur: der ? aff(champ, der.v) : '', note: der ? `Dernière mesure : ${nb(aff(champ, der.v), 1)} ${U(champ)}, ${dire(der.d)}` : '', min: 1, max: Math.floor(deL(BORNES.mesure)), choix: [[cle(), 'Aujourd’hui'], [plus(cle(), -1), 'Hier']] }), v = r?.v; if (!v) return false; const d = r.choix, m = S.mesures.find((x) => x.d === d); await gagner(() => mettre('mesures', { ...(m || { id: uid(), d, t: d === cle() ? Date.now() : deCle(d).getTime() }), [champ]: Math.round(sto(champ, v) * 1000) / 1000 })); app.maj(); return true; }
 function mesurer() { const f = feuille(() => `<p class="texte petit">Au repos, ruban à plat, toujours au même endroit.</p>${Object.entries(CHAMPS).filter(([k]) => k !== 'poids').map(([k, n]) => { const p = points(S.mesures, k).pop(); return `<button class="ligne-champ" data-c="${k}"><span>${n}</span><b>${p ? `${nb(aff(k, p.v), 1)} ${U(k)}` : '<em>À saisir</em>'}</b></button>`; }).join('')}`, { titre: 'Mensurations' }); f.el.addEventListener('click', async (v) => { const t = v.target.closest('[data-c]'); if (t && (await peser(t.dataset.c))) f.maj(); }); }
 const re = (f) => (v) => { retour('touche'); f(v); app.maj(); };
 agir({ 'p-onglet': re((v) => { if (v === 'macros' && onglet !== v) plage = 7; onglet = v; }), 'p-mes': re((v) => { mes = v; }), 'p-exo': re((v) => { exo = v; }), 'p-plage': re((v) => { plage = v === 'tout' ? v : +v; }), 'p-mac': re((v) => { mac = +v; }), 'p-comp': re(() => { comparer = !comparer; }), mesurer, 'sup-mesure': async (id) => { const m = S.mesures.find((x) => x.id === id); await oter('mesures', id); retour('retire'); app.maj(); avis('Mesure retirée', { action: 'Annuler', faire: async () => { await mettre('mesures', m); app.maj(); } }); } });

@@ -75,11 +75,18 @@ L'accueil montre un seul conseil. `js/coach.js` les classe dans cet ordre, et un
 | Exercice débloqué qui fait mal | Il recule aussi, d'un seul palier par séance | Un événement, un recul |
 | Cible à la main sous le minimum | Le minimum est gardé et l'app dit pourquoi | Règle « toute cible calculée ou ajustée » |
 | Macros à la main | Le total vaut toujours l'énergie : les glucides s'ajustent, ou les lipides si on fixe les glucides | Sinon l'énergie affichée est fausse |
-| Cœur, tension ou autre suivi | Un rappel, sans bloquer l’objectif ni la cible manuelle. Le minimum calorique reste | La personne décide. Diabète traité, reins, grossesse, trouble alimentaire et moins de 18 ans gardent leurs règles |
+| Cœur, tension ou autre suivi | Un rappel, sans bloquer l’objectif, la cible à la main ni l’ajustement automatique. Le minimum calorique reste. Le conseil de voir un médecin est dit une fois, au départ, si « Cœur » est coché | La personne décide. Diabète traité, reins, grossesse, trouble alimentaire et moins de 18 ans gardent leurs règles, et leur message passe toujours avant |
+| « Charges normales » avec « Cœur » coché | Un geste à refaire : l’ancien « avis favorable » ne compte plus, et recocher « Cœur » repart en séries plus faciles | L’ancien avis pouvait avoir été donné pour autre chose |
+| Diabète traité | Aucun déficit calculé, ni gardé d’avant. Une cible à la main reste possible au-dessus du minimum, avec le message d’en parler à l’équipe de soins | La personne décide avec ses soignants |
+| 18 ans cette année, mois inconnu | Traité comme 17 ans, et le mois est demandé. Personne d’autre ne voit cette question | L’année seule trompait de 12 mois au plus |
+| Les fichiers des experts contredisent une décision de l’app | `tools/build-savoir.mjs` garde la décision, et s’arrête si un verrou revient ou si une protection manque | Une régénération ramenait l’ancienne règle |
 | Sport ajouté quand des journées sont déjà fixées | La semaine peut finir au-dessus ou en dessous. L'app donne l'écart, sans rembourser | Ne jamais compenser |
 | Temps par séance | 60 minutes par défaut pour un nouveau plan. Un plan existant ne change pas | Valeur de l'expert |
 | Remplacement qui change de muscle | L'app le dit, et la dose prévue ne bouge pas | Le muscle reste à travailler dans la semaine |
 | Deux onglets | Chaque écriture prévient l'autre onglet, qui relit tout | Aucun réglage perdu |
+| Mise à jour de la base (version 3) | Pas de retour en arrière possible vers la version d’avant. Une copie des données d’avant est gardée 30 jours, à enregistrer en fichier dans Réglages. La version d’avant peut relire ce fichier sur un téléphone vidé | Les photos demandaient un nouveau magasin |
+| Points | Chaque journée est jugée avec les cibles qu’elle avait ce jour-là | Changer un réglage retirait des points déjà gagnés |
+| Un nutriment dans le nom (« Barre de protéines 60 g ») | Le nombre qui suit est le poids de l’aliment. Dans le doute, la valeur reste vide | Une valeur fausse est pire qu’une valeur absente |
 
 ## Règles laissées de côté
 

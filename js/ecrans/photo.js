@@ -1,7 +1,7 @@
 // Photo d'un repas. Ergol ne reconnaît aucun plat : la photo sert de mémoire, et une autre app peut en tirer une estimation si la personne la lui envoie.
 import { S, uid, ensemble, ecrireBrouillon, mettre, sansCal } from '../store.js';
 import { app, agir, REPAS, repasDuMoment } from '../app.js';
-import { e, bouton, nb, feuille, avis, confirmer, attente, pasEcrit, $, $$ } from '../ui.js';
+import { e, bouton, nb, feuille, avis, confirmer, attente, pasEcrit, unefois, $, $$ } from '../ui.js';
 import { cle, relatif } from '../dates.js';
 import { retour } from '../fx.js';
 import { DEMANDE } from '../lecture.js';
@@ -20,10 +20,10 @@ async function garder(r, ctx) {
   const P = { id: uid(), d: ctx.d, t: Date.now(), ...r }; try { await ensemble({ photos: [P] }); await ecrireBrouillon({ ph: P.id, r: ctx.r, d: ctx.d, t: P.t, e: ctx.remplace?.id || null, etape: 'choix' }); } catch { P.libre = true; } return P; // téléphone plein : elle sert maintenant, sans être gardée
 }
 const fiche = (ctx, P) => ({ id: uid(), d: ctx.d, t: instant(ctx.d, ctx.r), r: ctx.r, f: `photo:${P.id}`, n: 'Repas en photo', g: 100, p: [null, null, null, null, null], tot: 1, ac: 1, ph: P.id });
-const plusTard = async (ctx, P) => { ctx.fini?.(); fermerTout(); await noter([fiche(ctx, P)], { mot: sansCal() ? 'Photo ajoutée' : 'Photo gardée, à compléter quand tu veux' }); };
+const plusTard = async (ctx, P) => { await noter([fiche(ctx, P)], { mot: sansCal() ? 'Photo ajoutée' : 'Photo gardée, à compléter quand tu veux' }); ctx.fini?.(); fermerTout(); };
 
 export function feuillePhoto(P, ctx, etape = 'choix') {
-  let fini = false, repli = false, copie = false, mot = ''; ctx.photo = P; ctx.fini = () => { fini = true; }; const sc = sansCal(), vieux = !!ctx.remplace;
+  const garde = unefois(); let fini = false, repli = false, copie = false, mot = ''; ctx.photo = P; ctx.fini = () => { fini = true; }; const sc = sansCal(), vieux = !!ctx.remplace;
   const corps = () => (sc ? `${P.libre ? '' : bouton('Garder la photo', 'ph-tard')}` : etape === 'ia' ? `${bouton('Coller la réponse', 'ph-coller')}<p class="texte petit" role="status">${e(mot || 'Copie la réponse dans l’autre app, puis reviens ici.')}</p>${repli ? `<a class="b b2" href="${url(P, false)}" download="repas.jpg"><span>Enregistrer la photo</span></a>` : ''}${copie ? '' : `<textarea class="zone" rows="5" readonly aria-label="Texte à envoyer">${e(DEMANDE)}</textarea>`}<div class="duo">${bouton('Renvoyer', 'ph-envoi', { v: 'b2' })}${bouton('À la main', 'ph-main', { v: 'b2' })}</div>` : `${bouton('Envoyer à mon app d’IA', 'ph-envoi')}<p class="texte petit">Ergol ne reconnaît pas les plats. Ce bouton envoie la photo <b>hors de ton téléphone</b>, vers l’app que tu choisis dans le menu de partage. Tu reviens ensuite coller sa réponse : c’est une estimation.</p><div class="duo">${bouton('À la main', 'ph-main', { v: 'b2' })}${vieux ? bouton('Coller', 'ph-coller', { v: 'b2' }) : P.libre ? '' : bouton('Plus tard', 'ph-tard', { v: 'b2' })}</div>`) + (P.libre ? '<p class="mise">Ton téléphone manque de place : cette photo sert maintenant, mais ne sera pas gardée.</p>' : '') + (vieux ? '<button class="lien danger centre" data-a="ph-sup">Supprimer ce repas</button>' : '');
   const f = feuille(() => `<img class="ph-grande" src="${url(P, false)}" alt="Photo du repas"><div class="puces quatre" ${vieux ? 'hidden' : ''}>${Object.entries(REPAS).map(([k, n]) => `<button class="puce ${k === ctx.r ? 'actif' : ''}" data-r="${k}" aria-pressed="${k === ctx.r}">${n}</button>`).join('')}</div><div class="ph-actions">${corps()}</div>`, { titre: vieux ? 'Compléter ce repas' : 'Ton repas', plein: true, cl: 'f-photo', surFermer: () => { if (fini) return; ecrireBrouillon(null).catch(() => {}); if (vieux || P.libre) return; avis('Photo non ajoutée', { action: 'Garder', faire: () => noter([fiche(ctx, P)], { mot: 'Photo gardée, à compléter quand tu veux' }) }); } });
   const maj = () => { morpher($('.ph-actions', f.el), corps()); };
@@ -36,15 +36,15 @@ export function feuillePhoto(P, ctx, etape = 'choix') {
   f.el.addEventListener('click', async (ev) => {
     const t = ev.target.closest('button'); if (!t) return; ev.stopPropagation(); const d = t.dataset; retour('touche');
     if (d.r) { ctx.r = d.r; for (const b of $$('[data-r]', f.el)) { b.classList.toggle('actif', b === t); b.setAttribute('aria-pressed', b === t); } } else if (d.a === 'ph-envoi') { t.setAttribute('aria-busy', 'true'); await envoyer(); t.removeAttribute('aria-busy'); }
-    else if (d.a === 'ph-coller') { ctx.est = etape === 'ia' || undefined; coller(ctx); } else if (d.a === 'ph-main') { ctx.est = undefined; entrerMacros(ctx); } else if (d.a === 'ph-tard') plusTard(ctx, P).catch(pasEcrit);
-    else if (d.a === 'ph-sup' && (await confirmer({ titre: 'Supprimer ce repas', texte: 'La photo part avec lui.', oui: 'Supprimer', danger: true }))) { fini = true; fermerTout(); await ensemble({ entrees: [] }, { entrees: [ctx.remplace.id] }); await supprimer([P.id]); retour('retire'); app.maj(); }
+    else if (d.a === 'ph-coller') { ctx.est = etape === 'ia' || undefined; coller(ctx); } else if (d.a === 'ph-main') { ctx.est = undefined; entrerMacros(ctx); } else if (d.a === 'ph-tard') garde(ev, () => plusTard(ctx, P)).catch(pasEcrit);
+    else if (d.a === 'ph-sup' && (await confirmer({ titre: 'Supprimer ce repas', texte: 'La photo part avec lui.', oui: 'Supprimer', danger: true }))) { await ensemble({ entrees: [] }, { entrees: [ctx.remplace.id] }); fini = true; fermerTout(); await supprimer([P.id]); retour('retire'); app.maj(); }
   });
 }
 // Repas à compléter : on repart de sa photo, ou du pavé si elle n'est plus là.
 export function completer(x) { const P = photo(x.ph), ctx = { r: x.r, d: x.d, remplace: x }; P ? feuillePhoto(P, ctx) : entrerMacros(ctx); }
 export function voir(id) {
   const P = photo(id); if (!P) return; const f = feuille(() => `<img class="ph-pleine" src="${url(P, false)}" alt="Photo du repas"><p class="texte petit">${relatif(P.d)}. ${nb(P.o / 1000)} ko, sur ce téléphone seulement.</p><button class="lien danger centre" data-a="ph-oter">Supprimer la photo</button>`, { titre: 'Photo du repas', plein: true, cl: 'f-photo' });
-  f.el.addEventListener('click', async (ev) => { if (!ev.target.closest('[data-a=ph-oter]')) return; ev.stopPropagation(); if (!(await confirmer({ titre: 'Supprimer la photo', texte: 'Les chiffres du repas restent dans ton journal.', oui: 'Supprimer', danger: true }))) return; f.fermer(); await supprimer([id]); const l = S.entrees.filter((q) => q.ph === id).map(({ ph, ...q }) => q); if (l.length) await mettre('entrees', l); retour('retire'); app.maj(); });
+  f.el.addEventListener('click', async (ev) => { if (!ev.target.closest('[data-a=ph-oter]')) return; ev.stopPropagation(); if (!(await confirmer({ titre: 'Supprimer la photo', texte: 'Les chiffres du repas restent dans ton journal.', oui: 'Supprimer', danger: true }))) return; await supprimer([id]); f.fermer(); const l = S.entrees.filter((q) => q.ph === id).map(({ ph, ...q }) => q); if (l.length) await mettre('entrees', l); retour('retire'); app.maj(); });
 }
 // L'app a été fermée pendant qu'une autre était à l'écran : on reprend au même point. Après 6 heures, la photo devient un repas à compléter, rien n'est perdu.
 export async function reprendre() {

@@ -1,6 +1,7 @@
 // Briques d'interface : texte sûr, nombres animés, feuilles, pavé numérique, avis.
 import { ressort, NET, RAIDE, calme, retour, chaque } from './fx.js';
 import { morpher } from './morphe.js';
+import { couche, enRecul } from './pile.js';
 export const $ = (q, r = document) => r.querySelector(q);
 export const $$ = (q, r = document) => [...r.querySelectorAll(q)];
 export const e = (s) => String(s ?? '').replace(/(\p{L})'(?=\p{L})/gu, '$1’').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -60,21 +61,19 @@ export function animer(racine) {
 addEventListener('pointerdown', (ev) => { const b = ev.target.closest?.('.b,.ib,.ligne,.puce,.touche,.gros'); if (!b || b.disabled) return; const r = b.getBoundingClientRect(); b.style.setProperty('--px', `${ev.clientX - r.left}px`); b.style.setProperty('--py', `${ev.clientY - r.top}px`); b.style.setProperty('--pe', (Math.max(r.width, r.height) * 0.22).toFixed(1)); b.classList.remove('lache'); b.classList.add('presse'); const fin = () => { b.classList.remove('presse'); b.classList.add('lache'); setTimeout(() => b.classList.remove('lache'), 320); removeEventListener('pointerup', fin); removeEventListener('pointercancel', fin); }; addEventListener('pointerup', fin); addEventListener('pointercancel', fin); }, { passive: true });
 
 /* ---------- Feuilles : montent du bas, se ferment en tirant vers le bas ---------- */
-const pile = []; let ignorer = 0;
-// Retour arrière demandé par l'app : le prochain popstate ne doit fermer rien d'autre.
-export const reculer = () => { ignorer++; history.back(); };
-export const ignoreRetour = () => ignorer > 0;
+const pile = [], toucher = { x: -1e4, y: -1e4, t: -1e9 }; // dernier toucher confirmé, celui qui a pu ouvrir une feuille
+globalThis.addEventListener?.('click', (ev) => { if (ev.isTrusted) Object.assign(toucher, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp }); }, true);
+export const ignoreRetour = enRecul;
 export const feuilleOuverte = () => pile[pile.length - 1];
 export function feuille(rendu, { titre = '', plein = false, surFermer, cl = '' } = {}) {
-  oterAvis(); const retourFocus = document.activeElement;
   const h = document.createElement('div'); h.className = `feuille ${plein ? 'plein' : ''} ${cl}`;
   h.innerHTML = `<div class="voile" data-ferme></div><section class="tole" role="dialog" aria-modal="true" aria-label="${e(titre)}"><div class="poignee"><i></i></div>${titre ? `<header class="ftete"><h2>${titre}</h2><button class="ib" data-ferme aria-label="Fermer">${ic('x')}</button></header>` : ''}<div class="fcorps"></div></section>`;
-  document.body.append(h);
   const t = $('.tole', h), v = $('.voile', h), c = $('.fcorps', h);
   let ferme = false;
-  const o = { el: c, h, maj() { const y = c.scrollTop, act = document.activeElement?.id; morpher(c, rendu(o)); c.scrollTop = y; if (act) document.getElementById(act)?.focus({ preventScroll: true }); animer(c); return o; }, fermer(val) { if (ferme) return; ferme = true; pile.splice(pile.indexOf(o), 1); relogerAvis(); y.vers(H() + 40); const fini = () => { h.remove(); }; h.classList.add('part'); setTimeout(fini, calme() ? 0 : 340); if (retourFocus?.isConnected) retourFocus.focus?.({ preventScroll: true }); if (!o.historique) { o.historique = true; if (history.state?.f) reculer(); } surFermer?.(val); } };
+  const o = { el: c, h, maj() { const y = c.scrollTop, act = document.activeElement?.id; morpher(c, rendu(o)); c.scrollTop = y; if (act) document.getElementById(act)?.focus({ preventScroll: true }); animer(c); return o; }, fermer(val) { if (ferme) return; ferme = true; pile.splice(pile.indexOf(o), 1); relogerAvis(); y.vers(H() + 40); const fini = () => { h.remove(); }; h.classList.add('part'); setTimeout(fini, calme() ? 0 : 340); if (retourFocus?.isConnected) retourFocus.focus?.({ preventScroll: true }); quitter(); surFermer?.(val); } };
   const H = () => t.offsetHeight || 600;
-  c.innerHTML = rendu(o);
+  // Le contenu d'abord : s'il échoue, aucune feuille vide ne reste par-dessus l'écran.
+  c.innerHTML = rendu(o); oterAvis(); const retourFocus = document.activeElement; document.body.append(h);
   const y = ressort(H() + 40, (x) => { t.style.transform = `translate3d(0,${Math.max(-0, x).toFixed(1)}px,0)`; v.style.opacity = Math.max(0, 1 - x / H()); }, { k: 260, c: 30 });
   t.style.transform = `translate3d(0,${H() + 40}px,0)`; y.vers(0); animer(c);
   // glisser pour fermer
@@ -85,12 +84,16 @@ export function feuille(rendu, { titre = '', plein = false, surFermer, cl = '' }
   const lache = () => { if (d0 == null) return; d0 = null; if (dy > H() * 0.28 || vy > 0.7) { retour('touche'); o.fermer(); } else y.vers(0); };
   t.addEventListener('pointerup', lache); t.addEventListener('pointercancel', lache);
   h.addEventListener('click', (ev) => { if (ev.target.closest('[data-ferme]')) { retour('touche'); o.fermer(); } });
-  pile.push(o); history.pushState({ f: 1 }, '');
+  // Le second toucher d'un double toucher tombe sur la feuille qui monte : il ne la referme pas et n'y choisit rien.
+  const o0 = { ...toucher }, sourd = (ev) => { if (ev.isTrusted && ev.timeStamp - o0.t < 350 && Math.hypot(ev.clientX - o0.x, ev.clientY - o0.y) < 32) { ev.stopPropagation(); ev.preventDefault(); } }; for (const n of ['pointerdown', 'click']) h.addEventListener(n, sourd, true);
+  pile.push(o); const quitter = couche(() => o.fermer());
   setTimeout(() => { if (!ferme && !c.contains(document.activeElement)) { t.tabIndex = -1; t.focus({ preventScroll: true }); } }, 60);
   return o;
 }
-addEventListener('popstate', () => { if (ignorer) { setTimeout(() => ignorer--); return; } const o = pile[pile.length - 1]; if (o && !o.historique) { o.historique = true; o.fermer(); } });
 addEventListener('keydown', (ev) => { const o = pile[pile.length - 1]; if (!o) return; if (ev.key === 'Escape') o.fermer(); if (ev.key === 'Tab') { const f = $$('button:not([disabled]),input,select,[tabindex="0"]', o.h).filter((x) => x.offsetParent); if (!f.length) return; const i = f.indexOf(document.activeElement); if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); } else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); } } });
+
+// Une action qui écrit ne part qu'une fois : le toucher donné pendant l'écriture, ou dans le tiers de seconde qui suit le premier, est ignoré.
+export function unefois(ms = 350) { let court = false, debut = -1e9, fin = -1e9; return async (ev, f) => { const t = ev?.timeStamp ?? performance.now(); if (court || t < fin || t - debut < ms) return false; court = true; debut = t; try { await f(); return true; } finally { court = false; fin = performance.now(); } }; }
 
 /* ---------- Pavé numérique ---------- */
 export const clavier = (dec = true) => `<div class="pave" role="group" aria-label="Pavé numérique">${['1', '2', '3', '4', '5', '6', '7', '8', '9', dec ? ',' : '', '0', 'eff'].map((k) => (k === '' ? '<span></span>' : `<button type="button" class="touche" data-k="${k}" aria-label="${k === 'eff' ? 'Effacer' : k === ',' ? 'virgule' : k}">${k === 'eff' ? ic('effacer', 26) : k}</button>`)).join('')}</div>`;

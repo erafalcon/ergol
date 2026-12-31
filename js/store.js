@@ -6,12 +6,14 @@ import * as E from './entrainement.js';
 import * as N from './nutrition.js';
 import * as M from './motivation.js';
 import { conseils } from './coach.js';
-import { migrerProfil, migrerV3, creditNiveau } from './migration.js';
+import { migrerProfil, migrerV3, soigner, creditNiveau } from './migration.js';
 import { LOTS, exporter } from './sauvegarde.js';
 
 export const S = { pret: false, demo: false };
 export const D = {}; // données livrées avec l'app : exercices, programmes, règles, aliments
 let db, bilanMemo = null;
+// Un navigateur peut refuser jusqu'à la lecture de localStorage. L'app doit quand même pouvoir le dire à l'écran.
+const memoire = { lire: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, ecrire: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sans marque, l’autre onglet se met à jour à son prochain retour */ } }, oter: (k) => { try { localStorage.removeItem(k); } catch { /* rien à retirer */ } } };
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 const REGLAGES = { poids: 'lb', longueur: 'po', son: true, vibration: true, mouvement: 'auto', sansCalories: false, evites: [], vege: false, rappelPesee: true, photosSauve: false, vus: {}, sauvegardeLe: null, demarrageLe: null, tuto: false };
@@ -35,44 +37,56 @@ export const chargerAliments = () => (foodsP ||= lireJson('foods').then((j) => {
 }).catch((e) => { foodsP = null; throw e; }));
 
 export async function ouvrirEtat() {
-  S.demo = localStorage.getItem('ergol.mode') === 'demo';
+  S.demo = memoire.lire('ergol.mode') === 'demo';
   db?.fermer();
-  db = await ouvrir(S.demo ? BASE.demo : BASE.reel);
+  db = await ouvrir(S.demo ? BASE.demo : BASE.reel, cle());
   await lireTout(); S.pret = true;
   if (S.profil && !(S.profil.v >= 2)) { const p1 = S.profil; S.profil = migrerProfil(p1); await assurer(); const b = creditNiveau(S, p1, bilan().pts); if (b) S.profil.credit = b; await ecrireProfil(S.profil); }
   if (S.profil && !(S.profil.v >= 3)) { const { P, corriges } = migrerV3(S.profil, S.seances); if (corriges.length) await mettre('seances', corriges); await ecrireProfil(P); }
-  await menagePhotos(); if (S.profil) await assurer(); if (S.copie && ecart(S.copie.le, cle()) > 14) { await graver(() => db.ecrire('avant', null)); S.copie = null; }
+  if (S.profil) { const P = soigner(S.profil); if (P !== S.profil) await ecrireProfil(P); }
+  await menagePhotos(); if (S.profil) { await assurer(); await daterCibles(); } if (S.avantMaj && ecart(S.avantMaj.le, cle()) > 30) { await graver(async () => { await db.ecrire('avantMaj', null); await db.ecrire('avantMajLe', null); }); S.avantMaj = null; } if (S.copie && ecart(S.copie.le, cle()) > 14) { await graver(() => db.ecrire('avant', null)); S.copie = null; }
 }
 async function lireTout() {
   const N = {}; for (const l of LOTS) N[l] = await db.tout(l); N.entrees.sort((a, b) => a.t - b.t); N.seances.sort((a, b) => a.t0 - b.t0); N.mesures.sort((a, b) => a.t - b.t);
-  N.profil = (await db.lire('profil')) || null; N.reglages = { ...REGLAGES, ...(await db.lire('reglages')) }; N.actif = (await db.lire('actif')) || null; const av = await db.lire('avant'); N.copie = av ? { le: av.le } : null;
+  N.profil = (await db.lire('profil')) || null; N.reglages = { ...REGLAGES, ...(await db.lire('reglages')) }; N.actif = (await db.lire('actif')) || null; const av = await db.lire('avant'); N.copie = av ? { le: av.le } : null; N.avantMaj = (await db.lire('avantMajLe')) || null;
   N.photos = await db.tout('photos'); N.brouillon = (await db.lire('brouillon')) || null; Object.assign(S, N); change();
 }
 export const persister = async () => { try { return (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.()) || false; } catch { return false; } };
 
-const change = () => { bilanMemo = cibMemo = totMemo = null; };
+const change = () => { bilanMemo = cibMemo = totMemo = null; memo.clear(); };
+// Valeurs lues des centaines de fois par bilan, calculées une fois par changement de données.
+const memo = new Map(), une = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
 /* ---------- Écritures : une à la fois, sur l'appareil d'abord, en mémoire ensuite. Un refus ne laisse donc rien de faux à l'écran. ---------- */
 export class PasEnregistre extends Error { constructor(x) { super(x?.message || 'écriture refusée'); this.name = 'PasEnregistre'; this.plein = x?.name === 'QuotaExceededError'; } }
 let file = Promise.resolve(); const tour = (f) => { const p = file.then(f); file = p.catch(() => {}); return p; };
-const MARQUE = 'ergol.maj'; let vue = localStorage.getItem(MARQUE); const marquer = () => { try { localStorage.setItem(MARQUE, (vue = uid())); } catch { /* sans marque, l’autre onglet se met à jour à son prochain retour */ } };
+const MARQUE = 'ergol.maj'; let vue = memoire.lire(MARQUE); const marquer = () => { memoire.ecrire(MARQUE, (vue = uid())); if (memoire.lire(MARQUE) == null) vue = null; };
 const graver = (f, apres) => tour(async () => { try { await f(); } catch (x) { throw new PasEnregistre(x); } marquer(); apres?.(); });
 // Deux onglets : chaque écriture laisse une marque. L'autre onglet la voit et relit tout avant de continuer.
-export const perime = () => localStorage.getItem(MARQUE) !== vue;
-export const relire = () => tour(async () => { vue = localStorage.getItem(MARQUE); await lireTout(); });
-export const ecrireProfil = (p) => graver(() => db.ecrire('profil', p), () => { S.profil = p; change(); });
-export const ecrireReglages = (r) => graver(() => db.ecrire('reglages', { ...S.reglages, ...r }), () => { Object.assign(S.reglages, r); if ('sansCalories' in r || 'vus' in r || 'poids' in r) change(); });
+export const perime = () => memoire.lire(MARQUE) !== vue;
+export const relire = () => tour(async () => { vue = memoire.lire(MARQUE); await lireTout(); });
+// Deux touches rapides lisent la même mémoire. Chaque écriture n'apporte donc que ce qu'elle change, posé sur l'état du moment où vient son tour.
+// Quand la nouvelle valeur dépend de l'ancienne (une liste où l'on ajoute), passer une fonction : elle est calculée à son tour, jamais avant.
+const pareil = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+function poserSur(present, lu, voulu) { if (!present || !lu || !voulu) return voulu; const r = { ...present }; for (const k of new Set([...Object.keys(lu), ...Object.keys(voulu)])) if (!pareil(lu[k], voulu[k])) { if (voulu[k] === undefined) delete r[k]; else r[k] = voulu[k]; } return r; }
+export const ecrireProfil = (p) => { const lu = S.profil && { ...S.profil }; let n; return graver(() => { n = typeof p === 'function' ? p(S.profil) : poserSur(S.profil, lu, p); return db.ecrire('profil', n); }, () => { S.profil = n; change(); }); };
+export const ecrireReglages = (x) => { let r; return graver(() => { r = typeof x === 'function' ? x(S.reglages) : x; return db.ecrire('reglages', { ...S.reglages, ...r }); }, () => { Object.assign(S.reglages, r); if ('sansCalories' in r || 'vus' in r || 'poids' in r) change(); }); };
 // Photo prise et pas encore classée. Elle survit à la fermeture de l'app pendant qu'on est dans une autre.
 export const ecrireBrouillon = (b) => graver(() => db.ecrire('brouillon', b), () => { S.brouillon = b; });
 export const ecrireActif = (a) => graver(() => db.ecrire('actif', a), () => { S.actif = a; });
-export function mettre(lot, x) { const l = [].concat(x); return graver(() => db.mettre(lot, l), () => { for (const o of l) { const i = S[lot].findIndex((q) => q.id === o.id); if (i < 0) S[lot].push(o); else S[lot][i] = o; } if (lot === 'entrees' || lot === 'mesures') S[lot].sort((a, b) => a.t - b.t); if (lot === 'seances') S[lot].sort((a, b) => a.t0 - b.t0); change(); }); }
-export function oter(lot, id) { const s = new Set([].concat(id)); return graver(() => db.oter(lot, [...s]), () => { S[lot] = S[lot].filter((o) => !s.has(o.id)); change(); }); }
+export function mettre(lot, x) { let l; return graver(() => { l = [].concat(typeof x === 'function' ? x() : x); const j = lot === 'entrees' && regel(l); return j ? db.ensemble({ entrees: l, jours: [j] }) : db.mettre(lot, l); }, () => { const j = lot === 'entrees' && regel(l); if (j) { S.jours = [...S.jours.filter((q) => q.id !== j.id), j]; gel = null; } for (const o of l) { const i = S[lot].findIndex((q) => q.id === o.id); if (i < 0) S[lot].push(o); else S[lot][i] = o; } if (lot === 'entrees' || lot === 'mesures') S[lot].sort((a, b) => a.t - b.t); if (lot === 'seances') S[lot].sort((a, b) => a.t0 - b.t0); change(); }); }
+// Dernier repas du jour retiré, puis « Annuler » : la journée reprend la cible qu'elle avait, au lieu d'en recevoir une nouvelle.
+let gel = null; const regel = (l) => (gel && l.some((o) => gel.ids.has(o.id) && o.d === gel.j.id) && jourDe(gel.j.id)?.glu == null ? { ...(jourDe(gel.j.id) || {}), ...gel.j } : null);
+let otes = new Set();
+export function oter(lot, id) { const s = new Set([].concat(id)); return graver(() => db.oter(lot, [...s]), () => { S[lot] = S[lot].filter((o) => !s.has(o.id)); if (lot === 'entrees') otes = s; change(); }); }
 // Écrit et retire dans plusieurs lots, tout ou rien.
 export function ensemble(plus, moins = {}) { return graver(() => db.ensemble(plus, moins), () => { for (const l in moins) { const s = new Set(moins[l]); S[l] = S[l].filter((o) => !s.has(o.id)); } for (const l in plus) { for (const o of plus[l]) { const i = S[l].findIndex((q) => q.id === o.id); i < 0 ? S[l].push(o) : (S[l][i] = o); } } S.entrees.sort((a, b) => a.t - b.t); change(); }); }
 // Une photo que plus aucun repas ne montre part après un jour, sauf si une copie d'avant restauration peut encore la réclamer.
-async function menagePhotos() { if (!S.photos.length || S.copie || S.demo !== (localStorage.getItem('ergol.mode') === 'demo')) return; const vues = new Set(S.entrees.map((e) => e.ph)), l = S.photos.filter((p) => !vues.has(p.id) && p.id !== S.brouillon?.ph && Date.now() - p.t > 864e5).map((p) => p.id); if (l.length) await oter('photos', l).catch(() => {}); }
+async function menagePhotos() { if (!S.photos.length || S.copie || S.demo !== (memoire.lire('ergol.mode') === 'demo')) return; const vues = new Set(S.entrees.map((e) => e.ph)), l = S.photos.filter((p) => !vues.has(p.id) && p.id !== S.brouillon?.ph && Date.now() - p.t > 864e5).map((p) => p.id); if (l.length) await oter('photos', l).catch(() => {}); }
 // Restaurer : essai à blanc, copie des données actuelles, puis remplacement. Copie et remplacement passent ensemble, ou pas du tout.
 export async function remplacerTout(o, photos) { await graver(() => db.remplacer(Object.fromEntries(LOTS.map((l) => [l, o[l]])), { profil: o.profil, reglages: { ...S.reglages, ...o.reglages }, actif: null, avant: { le: cle(), ...exporter(S) } }, photos)); await ouvrirEtat(); }
 export const copieAvant = () => db.lire('avant');
+// Les données telles qu'elles étaient avant la mise à jour qui a changé la base, au format d'une sauvegarde de cette époque.
+export const copieMaj = async () => { const v = await db.lire('avantMaj'); if (!v) return null; const { le, ...o } = v; for (const l of LOTS) o[l] ||= []; return { app: 'ergol', schema: o.profil?.v >= 2 ? 2 : 1, date: new Date(`${le}T12:00:00`).toISOString(), demo: false, ...o }; };
 export async function brut() { const o = { app: 'ergol', date: new Date().toISOString() }; for (const l of LOTS) o[l] = await db.tout(l); return { ...o, schema: 2, profil: await db.lire('profil'), reglages: await db.lire('reglages') }; }
 // Fait vivre l'app avec les données du fichier, en mémoire seulement. Rend faux si un écran ne pourrait pas s'afficher.
 export function essayer(o) {
@@ -80,31 +94,34 @@ export function essayer(o) {
   try {
     const c = structuredClone(o); for (const l of LOTS) S[l] = c[l]; S.seances.sort((a, b) => a.t0 - b.t0); S.actif = null; S.reglages = { ...garde.reglages, ...c.reglages }; S.profil = migrerV3(migrerProfil(c.profil), S.seances).P; change();
     const l = lundi(cle()); if (!semaine()) S.semaines = [...S.semaines, E.planifier(S.profil, l, D)];
-    for (const w of S.semaines) for (const s of w.seances) if (!E.infoSeance(S.profil, D, s.c) && w.id === l) return false;
+    if (inconnues(semaine()).length) return false; // une séance déjà faite garde le code de son ancien programme : c'est permis
     bilan(); avisCoach((k) => k); semaineVue(); corps(); corps(plus(l, -1), false); for (const s of semaine().seances) preparer(s.c); return true;
   } catch { return false; } finally { Object.assign(S, garde); change(); }
 }
-export async function semer(o) { const d = await ouvrir(BASE.demo); await d.remplacer(Object.fromEntries(LOTS.map((l) => [l, o[l]])), { profil: o.profil, reglages: { ...S.reglages, ...o.reglages }, actif: null }); d.fermer(); localStorage.setItem('ergol.mode', 'demo'); await ouvrirEtat(); }
-export async function retirerDemo() { localStorage.removeItem('ergol.mode'); await ouvrirEtat(); await effacer(BASE.demo); }
+export async function semer(o) { const d = await ouvrir(BASE.demo); await d.remplacer(Object.fromEntries(LOTS.map((l) => [l, o[l]])), { profil: o.profil, reglages: { ...S.reglages, ...o.reglages }, actif: null }); d.fermer(); memoire.ecrire('ergol.mode', 'demo'); await ouvrirEtat(); }
+export async function retirerDemo() { memoire.oter('ergol.mode'); await ouvrirEtat(); await effacer(BASE.demo); }
 
 /* ---------- Le plan : une semaine prévue, des journées fixées ---------- */
 export const semaine = (d = cle()) => S.semaines.find((w) => w.id === lundi(d)) || null;
 export const jourDe = (d) => S.jours.find((j) => j.id === d) || null;
-export const ecrireJour = (d, o) => mettre('jours', { ...(jourDe(d) || { id: d }), ...o });
+export const ecrireJour = (d, o) => mettre('jours', () => ({ ...(jourDe(d) || { id: d }), ...o }));
 const RE = () => D.regles.entrainement, RN = () => D.regles.nutrition;
 export const numero = (d = cle()) => E.numeroSemaine(S.profil, S.seances, d, RE());
 export const contexte = (d = cle()) => ({ num: numero(d), auj: d, seances: S.seances, jours: S.jours, W: semaine(d), u: S.reglages.poids, pas: S.reglages.pas, forme: jourDe(d)?.forme });
 export const preparer = (code, o = {}) => E.prescrire(S.profil, D, code, { ...contexte(), ...o });
+// Séances encore à faire que le programme du profil ne connaît pas.
+const inconnues = (W) => (W ? E.etatSemaine(W, S.seances, cle()).filter((s) => !s.fait && s.d >= cle() && !E.infoSeance(S.profil, D, s.c)) : []);
 // Crée le plan de la semaine au premier passage, fixe les journées passées et garde le volume prévu.
 export async function assurer() {
-  const P = S.profil, auj = cle(), l = lundi(auj); if (!P) return; let W = semaine(auj);
-  if (P.pause && P.pause.a < auj) { P.pausesFaites = [...(P.pausesFaites || []), P.pause.a]; delete P.pause; P.depuisDeficit = auj; await ecrireProfil(P); }
+  const P = S.profil, auj = cle(), l = lundi(auj); if (!P) return; let W = semaine(auj); if (inconnues(W).length) { await replanifier(); W = semaine(auj); } // app fermée entre deux écritures
+  if (P.pause && P.pause.a < auj) { const { pause, ...r } = P; await ecrireProfil({ ...r, pausesFaites: [...(P.pausesFaites || []), pause.a], depuisDeficit: auj }); }
   if (!W) { const av = S.semaines.find((w) => w.id === plus(l, -7)); W = E.planifier(P, l, D, P.depuis > l ? P.depuis : l); if (E.allegementDu(P, S.seances, S.semaines, l, RE())) Object.assign(W, { allege: true, auto: true }); if (av?.report && !av.allege) W.report = av.report; }
   await garderSemaine(W); for (const d of jours(l, plus(auj, -1))) { const j = jourDe(d); if (d >= (P.depuis || l) && j?.glu == null) await figer(d); }
 }
-async function garderSemaine(W) { const auj = cle(), ici = W.id === lundi(auj); if (ici) E.marquerArrets(W, S.profil, D, S.seances, auj); W.prevu = E.volumePrevu(S.profil, D, W, { ...contexte(ici ? auj : plus(W.id, 6)), W }); await mettre('semaines', W); }
+const garderSemaine = (W) => mettre('semaines', () => calculerSemaine(structuredClone(typeof W === 'function' ? W() : W)));
+function calculerSemaine(W) { const auj = cle(), ici = W.id === lundi(auj); if (ici) E.marquerArrets(W, S.profil, D, S.seances, auj); W.prevu = E.volumePrevu(S.profil, D, W, { ...contexte(ici ? auj : plus(W.id, 6)), W }); return W; }
 // d : une journée de la semaine à changer. Une séance commencée dimanche soir compte pour la semaine où elle a commencé.
-export const changerSemaine = async (f, d = cle()) => { if (perime()) await relire(); if (!semaine(d) && lundi(d) === lundi(cle())) await assurer(); const w = semaine(d); if (!w) return; const W = structuredClone(w); f(W); await garderSemaine(W); };
+export const changerSemaine = async (f, d = cle()) => { if (perime()) await relire(); if (!semaine(d) && lundi(d) === lundi(cle())) await assurer(); if (!semaine(d)) return; await garderSemaine(() => { const W = structuredClone(semaine(d)); f(W); return W; }); };
 // Le programme ou les jours ont changé : ce qui est fait reste, le reste se replace.
 export async function replanifier() {
   const P = S.profil, auj = cle(), l = lundi(auj), A = semaine(), faits = A ? E.etatSemaine(A, S.seances, auj).filter((s) => s.fait).map(({ fait, etat, ...s }) => ({ ...s, d: fait.d })) : [], prises = new Set(faits.map((s) => s.d)), de = faits.length || P.depuis > l ? (prises.has(auj) ? plus(auj, 1) : auj) : l;
@@ -113,8 +130,11 @@ export async function replanifier() {
 export const typeDu = (d) => E.typeJour(d, semaine(d) || (d >= lundi(cle()) ? E.planifier(S.profil, lundi(d), D) : null), S.seances, jourDe(d)?.type);
 // Glucides de la semaine : le type de chaque journée déplace l'énergie. Une journée est fixée au premier repas noté.
 export function glucidesDe(d = cle()) { const l = lundi(d), c = mesCibles(); if (fixe()) return Object.fromEntries(jours(l, plus(l, 6)).map((k) => [k, c.glu])); return N.glucidesSemaine(c, jours(l, plus(l, 6)).map((k) => ({ d: k, type: typeDu(k), fige: jourDe(k)?.glu ?? null, moy: jourDe(k)?.moy })), RN()); }
-export const figer = (d) => ecrireJour(d, { type: typeDu(d), glu: glucidesDe(d)[d], moy: mesCibles().glu });
-export async function degeler(d) { if (d === cle() && jourDe(d)?.glu != null && !S.entrees.some((e) => e.d === d)) await ecrireJour(d, { type: undefined, glu: undefined, moy: undefined }); }
+const cibles = (d) => { const c = mesCibles(), fb = c.sans ? null : fibresDe(d); return { pm: c.protMin || 0, pr: c.prise || 0, ...(fb == null ? {} : { fb }) }; };
+export const figer = (d) => ecrireJour(d, { type: typeDu(d), glu: glucidesDe(d)[d], moy: mesCibles().glu, ...cibles(d) });
+// Journées notées avant que les cibles soient gardées avec elles : elles prennent celles d'aujourd'hui, une seule fois, et n'en changent plus.
+async function daterCibles() { const J = new Map(S.jours.map((j) => [j.id, j])), l = [...new Set(S.entrees.map((e) => e.d))].filter((d) => J.get(d)?.pm == null); if (l.length && !mesCibles().sans) await mettre('jours', l.map((d) => ({ ...(J.get(d) || { id: d }), ...cibles(d) }))).catch(() => {}); }
+export async function degeler(d) { if (d === cle() && jourDe(d)?.glu != null && !S.entrees.some((e) => e.d === d)) { const { type, glu, moy, pm, pr, fb } = jourDe(d); gel = { ids: otes, j: { id: d, type, glu, moy, ...(pm == null ? {} : { pm }), ...(pr == null ? {} : { pr }), ...(fb == null ? {} : { fb }) } }; await ecrireJour(d, { type: undefined, glu: undefined, moy: undefined, pm: undefined, pr: undefined, fb: undefined }); } }
 export const cibleDu = (d) => { const c = mesCibles(), f = N.cibleJour(c, glucidesDe(d)[d], fixe()); return { ...f, type: typeDu(d) }; };
 const fixe = () => S.profil.manuel?.glu != null && !mesCibles().sans;
 // Écart de la semaine avec le total prévu, en kcal. Nul tant qu'aucune journée fixée n'a changé la donne.
@@ -129,25 +149,25 @@ export const semaineVue = (auj = cle()) => { const l = lundi(auj), W = semaine(a
 /* ---------- Valeurs dérivées, recalculées seulement quand les données changent ---------- */
 export function poidsActuel() { const m = C.moyenneMobile(C.points(S.mesures, 'poids')); return m.length ? m[m.length - 1].v : S.profil?.kg; }
 export const nbGym = (P) => E.choisir(P, D).n;
-const profilCalc = () => { const P = S.profil, n = E.joursSport(P).length; return { sexe: P.sexe, ans: C.age(P.naissance), cm: P.cm, quotidien: P.quotidien, objectif: P.objectif, gym: nbGym(P), sport: n, minutes: P.minutes || 60, articulation: E.aModule(P, 'epaule') || E.aModule(P, 'genou'), sante: P.sante, avis: P.avis, protKg: P.protKg }; };
+const profilCalc = () => { const P = S.profil, n = E.joursSport(P).length; return { sexe: P.sexe, ans: C.age(P.naissance, P.naissanceMois), cm: P.cm, quotidien: P.quotidien, objectif: P.objectif, gym: nbGym(P), sport: n, minutes: P.minutes || 60, articulation: E.aModule(P, 'epaule') || E.aModule(P, 'genou'), sante: P.sante, protKg: P.protKg }; };
 // La cible ne tremble pas avec la balance : le poids de calcul bouge par pas de 2 kg.
-const kgCalc = () => { const P = S.profil, k = poidsActuel() || P.kg; return P.kg + 2 * Math.trunc((k - P.kg) / 2); };
+const kgCalc = () => une('kg', () => { const P = S.profil, k = poidsActuel() || P.kg; return P.kg + 2 * Math.trunc((k - P.kg) / 2); });
 let cibMemo = null;
 export function mesCibles() {
-  if (cibMemo) return cibMemo; const P = S.profil, m = P.manuel, cal = { ...(P.cal || {}), ...(m?.kcal ? { kcal: m.kcal } : {}), pause: !!P.pause }, calcule = N.cibles(profilCalc(), kgCalc(), RN(), { ...(P.cal || {}), pause: !!P.pause }), c = N.cibles(profilCalc(), kgCalc(), RN(), cal);
+  if (cibMemo) return cibMemo; const P = S.profil, m = P.manuel, cal = { ...(P.cal || {}), ...(m?.kcal ? { kcal: m.kcal, main: true } : {}), pause: !!P.pause }, calcule = N.cibles(profilCalc(), kgCalc(), RN(), { ...(P.cal || {}), pause: !!P.pause }), c = N.cibles(profilCalc(), kgCalc(), RN(), cal);
   const f = { ...N.manuelle(c, m, RN(), !!P.pause), calcule }; f.fibBut = c.fibBut;
   if (!c.sans && !m?.fib) f.fib = fibresDe(cle()); return (cibMemo = f);
 }
 const totaux = () => { const T = {}; for (const e of S.entrees) { const t = (T[e.d] ||= [0, 0, 0, 0, 0]); C.macros(e.p, e.g).forEach((v, i) => { t[i] += v; }); } return T; };
 // Une photo sans chiffres rend la journée incomplète, même cochée : elle ne sert ni à la cible, ni aux points de journée.
 export const aCompleter = (d) => S.entrees.filter((e) => e.ac && (!d || e.d === d));
-export const complets = () => { const x = new Set(aCompleter().map((e) => e.d)); return new Set(S.jours.filter((j) => j.complet && !x.has(j.id)).map((j) => j.id)); };
+export const complets = () => une('complets', () => { const x = new Set(aCompleter().map((e) => e.d)); return new Set(S.jours.filter((j) => j.complet && !x.has(j.id)).map((j) => j.id)); });
 let totMemo = null; const tot = () => (totMemo ||= totaux());
-const fibresDe = (d) => N.cibleFibres(N.cibles(profilCalc(), kgCalc(), RN()).fibBut, tot(), complets(), d, RN());
+const fibresDe = (d) => N.cibleFibres(une('fib', () => N.cibles(profilCalc(), kgCalc(), RN()).fibBut), tot(), complets(), d, RN());
 export const sansCal = () => !!S.reglages.sansCalories || !!mesCibles().sans;
 export function bilan() {
   const auj = cle(); if (bilanMemo?.auj === auj) return bilanMemo; const cib = cibleDu(auj), W = semaine(), credit = S.profil.credit || 0;
-  const J = M.parJour(S, { cib, semaines: S.semaines, jours: S.jours, auj, depuis: S.profil.depuis, pauses: S.profil.pausesFaites, fibres: cib.sans ? null : fibresDe }), pts = M.totalPoints(J, credit), sem = M.semainesReussies(J, S.semaines, auj);
+  const J = M.parJour(S, { cib, semaines: S.semaines, jours: S.jours, auj, depuis: S.profil.depuis, pauses: S.profil.pausesFaites, fibres: fibresDe, sans: !!cib.sans }), pts = M.totalPoints(J, credit), sem = M.semainesReussies(J, S.semaines, auj);
   const complets19 = S.semaines.filter((w) => corps(w.id, false).complet).length + (S.semaines.length ? 0 : corps(auj, false).complet ? 1 : 0);
   return (bilanMemo = { auj, cib, J, pts, niv: M.niveau(pts), serie: M.serie(J, auj), semaines: sem, defi: M.defi(J, W, auj, sansCal()), med: M.medailles(S, J, { auj, semaines: S.semaines, exo: D.exo, complets: complets19 }), recomp: tendance(), jour: J[auj]?.tot ? J[auj] : { e: [], s: [], m: 0, tot: [0, 0, 0, 0, 0], repas: 0, pts: 0 } });
 }
@@ -162,7 +182,7 @@ export function avisCoach(nomArt) {
   const P = S.profil, auj = cle(), c = mesCibles(), abs = E.absence(S.seances, auj, RE()), susp = [P.suspendu, abs && abs.niveau !== 'court' ? plus(abs.depuis, RN().eau_jours) : null].filter(Boolean).sort().at(-1), ent = P.cal?.entretien || c.calcule.entretien;
   return conseils({ auj, P, D, W: semaine(), semaines: S.semaines, jours: S.jours, seances: S.seances, tot: tot(), complets: complets(), poids: C.points(S.mesures, 'poids'), taille: C.points(S.mesures, 'taille'), c, entretien: ent, defFn: (e) => e - N.cibles(profilCalc(), kgCalc(), RN(), { entretien: e }).kcal, cal: P.cal || {}, debut: P.depuis || auj, suspendu: susp, sansBaisse: (P.histo || []).some((h) => h.raison === 'rapide' && ecart(h.d, auj) < 28), manuel: !!P.manuel, sansCalories: sansCal(), nomArt, vu: (id) => (S.reglages.vus?.[id] || '') > auj });
 }
-export const plusTard = (id, n) => ecrireReglages({ vus: { ...Object.fromEntries(Object.entries(S.reglages.vus || {}).filter(([, d]) => d > cle())), [id]: plus(cle(), +n) } });
+export const plusTard = (id, n) => ecrireReglages((r) => ({ vus: { ...Object.fromEntries(Object.entries(r.vus || {}).filter(([, d]) => d > cle())), [id]: plus(cle(), +n) } }));
 export async function changerCible(kcal, raison, entretien) { const P = S.profil, de = mesCibles().kcal; const m = P.manuel && { ...P.manuel, ...(P.manuel.kcal ? { kcal: +kcal } : {}) }; if (m?.glu != null && m.lip != null) delete m.glu; await ecrireProfil({ ...P, ...(m ? { manuel: m } : {}), cal: { ...(P.cal || {}), kcal: +kcal, ...(entretien ? { entretien: +entretien } : {}), d: cle(), raison }, histo: [...(P.histo || []), { d: cle(), de, a: +kcal, raison }].slice(-20) }); }
 // Un nouvel objectif repart de l'entretien connu, sans garder l'ancienne cible.
 export function nouvelObjectif(P, o) { const def = (k) => ['gras', 'leger'].includes(k); return { ...P, objectif: o, cal: P.cal?.entretien ? { entretien: P.cal.entretien } : {}, depuisDeficit: def(o) ? (def(P.objectif) && P.depuisDeficit) || cle() : null }; }

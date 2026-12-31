@@ -13,7 +13,9 @@ export const net = (v) => Math.round(v * 1e6) / 1e6;
 export const macros = (p100, g) => p100.map((v) => (v == null ? 0 : net((v * g) / 100)));
 export const somme = (entrees) => entrees.reduce((s, e) => macros(e.p, e.g).map((v, i) => net(v + s[i])), [0, 0, 0, 0, 0]);
 
-export const age = (naissance, an = new Date().getFullYear()) => an - naissance;
+// Âge en années faites. Sans le mois, quelqu'un qui a 18 ans cette année peut encore en avoir 17 : le plan prudent l'emporte jusqu'à ce que le mois soit connu.
+export function age(naissance, mois, quand = new Date()) { const n = quand.getFullYear() - naissance; return mois >= 1 ? n - (quand.getMonth() + 1 <= mois ? 1 : 0) : n === 18 ? 17 : n; }
+export const moisUtile = (naissance, mois, quand = new Date()) => !mois && quand.getFullYear() - naissance === 18;
 
 /* ---------- Force ----------
    Epley (1985), 10 répétitions au plus, réserve comprise. La réserve vient de la note de la personne, sinon de la cible. */

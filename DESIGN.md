@@ -46,7 +46,9 @@ Contraste sur noir : gris1 au-dessus de 9:1, gris2 au-dessus de 6:1.
 - `.ib` icône seule, 48 px. Icônes : grille de 24, trait de 1,5, bouts droits.
 - `.puce` choix parmi plusieurs, `.onglets` vues d'un même sujet, `.bascule` oui ou non.
 - `.ligne` rangée de liste, `.ligne-champ` valeur à saisir au pavé.
-- Feuilles : montent du bas, se ferment en tirant, avec Échap ou le bouton Retour d'Android.
+- Feuilles : montent du bas, se ferment en tirant, avec Échap ou le bouton Retour d'Android. `js/pile.js` est le seul endroit qui touche à l'historique du navigateur : une entrée par couche ouverte. Ne jamais appeler `history` ailleurs.
+- Écrire d'abord, fermer ensuite. Une feuille qui ajoute quelque chose passe par `unefois()`; une action de `ACT` rend sa promesse, et la garde de `main.js` fait le reste.
+- Un réglage qui dépend de l'ancien (une liste) s'écrit avec une fonction : `ecrireProfil((p) => …)`, `ecrireReglages((r) => …)`.
 - `.avis` : il se fait une place, il ne couvre jamais un titre ni une action. Feuille : sous le titre. Séance : à la place de la ligne de force estimée, ou sous le corps au repos. Accueil : à la place des tendances. Ailleurs : en haut, et la page descend. Il attend la fin d'une séquence plein écran et suit la personne si elle change d'écran. `.avis.err` dure 6 secondes.
 - `.sante` : consigne après un malaise ou un arrêt. Elle est seule avec son numéro d'appel : ni points, ni médaille, ni animation (`gagner(f, { sobre: true })`).
 - `.barre-action` : collée au bas de l'écran, mais dans le flux (`position: sticky`). Rien n'est `fixed` dans un `.ecran` : il glisse.

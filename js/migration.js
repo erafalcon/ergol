@@ -14,6 +14,11 @@ export function migrerV3(P, seances) {
   const R = { ...(P.remplace || {}) }; for (const k of Object.keys(R)) { const vus = [k]; let v = R[k]; while (v && R[v] && v !== k && !vus.includes(v)) { vus.push(v); v = R[v]; } if (vus.length > 1) { for (const m of vus.slice(1)) delete R[m]; if (v === k) delete R[k]; else R[k] = v; } }
   return { P: { ...P, v: 3, ...(P.remplace ? { remplace: R } : {}) }, corriges };
 }
+// Profils d'avant ce changement : « avis » voulait dire autre chose selon la réponse santé. Il ne vaut plus rien; « Charges normales » se choisit à nouveau.
+// Un départ dans le futur vient d'une horloge fausse : sans correction, aucune séance n'apparaîtrait avant cette date.
+export function soigner(P, auj = cle()) {
+  const { avis, ...r } = P; let ch = avis !== undefined; for (const k of ['depuis', 'depuisDeficit']) if (r[k] > auj) { r[k] = auj; ch = true; } return ch ? r : P;
+}
 // Le barème a changé. Le niveau déjà gagné est conservé : la différence devient un crédit de points.
 export function creditNiveau(S, p1, nouveaux) {
   const J = {}; for (const e of S.entrees) (J[e.d] ||= { e: [], s: [], m: 0 }).e.push(e); for (const s of S.seances) (J[s.d] ||= { e: [], s: [], m: 0 }).s.push(s); for (const m of S.mesures) (J[m.d] ||= { e: [], s: [], m: 0 }).m++;
