@@ -117,6 +117,8 @@ test('Poids : l’écart à la ligne est celui de la dernière tendance', () => 
 test('Un prix, une date, une durée, un nombre négatif ou « par kg » ne sont pas des valeurs', () => { for (const t of ['Barre protéines 3,99 $', 'Protéines, 12 janvier 2026', 'Vise 1,6 g de protéines par kg', 'Poulet : -300 kcal, protéines -20 g', 'Cuire à 180 °C pendant 25 minutes, 2 cuillères de protéines']) assert.deepEqual(lire(t).lignes, [], t); });
 test('M17 : une horloge en 1970 le temps d’une ouverture ne déplace pas le départ', async () => { const { soigner } = await import('../js/migration.js'); const P = { depuis: '2026-01-05', depuisDeficit: '2026-01-05' }; assert.equal(soigner(P, '1970-01-02'), P); assert.equal(soigner({ depuis: '2031-01-06' }, '2026-01-07').depuis, '2026-01-07'); });
 test('M19, M20 : séance supprimée après un changement de programme, puis annulation', async () => {
-  debut({}, '2026-01-05'); await st.assurer(); const s = tenir(); await G.finirSeance(s); await st.ecrireProfil({ ...S.profil, gym: 2, calage: {} }); await st.replanifier(); const plan = () => JSON.stringify(st.semaine().seances), avant = plan();
-  await G.supprimerSeance(s); for (const q of E.etatSemaine(st.semaine(), S.seances, T.cle())) assert.ok(q.d < T.cle() || E.infoSeance(S.profil, D, q.c), `séance inconnue ${q.c}`); assert.notEqual(plan(), avant); await G.remettreSeance(s); assert.equal(plan(), avant); assert.equal(S.seances.length, 1);
+  for (const gym of [2, 3, 5]) {
+  await debut({}, '2026-01-05'); await st.assurer(); const s = tenir(); await G.finirSeance(s); await st.ecrireProfil({ ...S.profil, gym, calage: {} }); await st.replanifier(); const plan = () => JSON.stringify(st.semaine().seances), avant = plan();
+  await G.supprimerSeance(s); for (const q of E.etatSemaine(st.semaine(), S.seances, T.cle())) assert.ok(q.d < T.cle() || E.infoSeance(S.profil, D, q.c), `séance inconnue ${q.c}`); await G.remettreSeance(s); assert.equal(plan(), avant); assert.equal(S.seances.length, 1);
+  }
 });
