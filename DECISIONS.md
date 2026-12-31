@@ -144,3 +144,8 @@ Série en plus du côté faible et médaille « Des deux côtés » (il faudrait
 
 ## Confidentialité
 Aucune donnée réelle dans le code, les tests ou la démo. Appels externes faits par l'app : Open Food Facts, avec le numéro du code-barres, et Google, seulement si la personne relie son Drive. La copie va directement du téléphone à son Drive. L'accès de Google dure une heure et reste en mémoire : il n'est jamais écrit. L'adresse IP du téléphone y est visible, comme pour tout site. Une photo de repas sort du téléphone seulement si la personne la partage elle-même vers une autre app; les règles de cette app s'appliquent alors.
+
+Aucune donnée réelle dans le code, les tests ou la démo. Seul appel externe fait par l'app : Open Food Facts, avec le numéro du code-barres. L'adresse IP du téléphone y est visible, comme pour tout site. Une photo de repas sort du téléphone seulement si la personne la partage elle-même vers une autre app; les règles de cette app s'appliquent alors.
+
+## Troisième attaque
+Le pavé répond au contact, donc glisser le doigt à partir d'une touche écrit un chiffre. C'est gardé : la réponse immédiate compte plus, et la touche d'effacement est à côté.

@@ -1,6 +1,6 @@
 // Gestes de l'entraîneur : ce que font les boutons des conseils. Aucun affichage ici, l'écran annonce le résultat.
-import { S, D, mettre, oter, ecrireProfil, ecrireJour, semaine, changerSemaine, changerCible, plusTard } from './store.js';
-import { cle, plus } from './dates.js';
+import { S, D, mettre, oter, ecrireProfil, ecrireJour, semaine, assurer, changerSemaine, changerCible, plusTard } from './store.js';
+import { cle, plus, lundi } from './dates.js';
 import * as E from './entrainement.js';
 import { rejuger } from './calc.js';
 const RE = () => D.regles.entrainement, seance = (W, c) => W.seances.find((s) => s.c === c);
@@ -43,8 +43,10 @@ export async function finirSeance(s) {
 // Séance retirée du journal : la dose prévue revient, et le palier gagné ou perdu ce jour-là aussi, si rien ne l'a changé depuis.
 const meme = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 async function paliers(s, de, a) { const P = (s.pal || []).filter((p) => meme(S.profil.debloques?.[p.x], p[de])); if (P.length) await ecrireProfil({ ...S.profil, debloques: { ...S.profil.debloques, ...Object.fromEntries(P.map((p) => [p.x, p[a]])) } }); }
-export async function supprimerSeance(s) { await oter('seances', s.id); await paliers(s, 'ap', 'av'); await changerSemaine((W) => { const t = s.c && seance(W, s.c); if (t && !S.seances.some((q) => q.d >= W.id && q.d <= plus(W.id, 6) && E.codeDe(q) === s.c)) delete t.vol; }, s.d); }
-export async function remettreSeance(s) { await mettre('seances', s); await paliers(s, 'av', 'ap'); await changerSemaine((W) => doser(W, s), s.d); }
+// Après un changement de programme, une séance supprimée ne doit pas laisser derrière elle une séance de l'ancien.
+const remettrePlan = (s) => (lundi(s.d) === lundi(cle()) ? assurer() : null);
+export async function supprimerSeance(s) { await oter('seances', s.id); await paliers(s, 'ap', 'av'); await changerSemaine((W) => { const t = s.c && seance(W, s.c); if (t && !S.seances.some((q) => q.d >= W.id && q.d <= plus(W.id, 6) && E.codeDe(q) === s.c)) delete t.vol; }, s.d); await remettrePlan(s); }
+export async function remettreSeance(s) { await mettre('seances', s); await paliers(s, 'av', 'ap'); await changerSemaine((W) => doser(W, s), s.d); await remettrePlan(s); }
 export async function corrigerSeance(s) { const n = rejuger({ ...s, exos: s.exos.filter((f) => f.s.length) }, S.seances, D.exo); await mettre('seances', n); await changerSemaine((W) => doser(W, n), n.d); return n; }
 export async function executer(a) {
   const [n, r = ''] = a.split(/:(.*)/s), [x, y, z] = r.split('|');

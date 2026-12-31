@@ -16,8 +16,9 @@ export function migrerV3(P, seances) {
 }
 // Profils d'avant ce changement : « avis » voulait dire autre chose selon la réponse santé. Il ne vaut plus rien; « Charges normales » se choisit à nouveau.
 // Un départ dans le futur vient d'une horloge fausse : sans correction, aucune séance n'apparaîtrait avant cette date.
+// Une horloge remise à 1970 le temps d'une ouverture ne corrige rien : sa date n'est pas croyable.
 export function soigner(P, auj = cle()) {
-  const { avis, ...r } = P; let ch = avis !== undefined; for (const k of ['depuis', 'depuisDeficit']) if (r[k] > auj) { r[k] = auj; ch = true; } return ch ? r : P;
+  const { avis, ...r } = P; let ch = avis !== undefined; for (const k of ['depuis', 'depuisDeficit']) if (auj >= '2025-01-01' && r[k] > auj) { r[k] = auj; ch = true; } return ch ? r : P;
 }
 // Le barème a changé. Le niveau déjà gagné est conservé : la différence devient un crédit de points.
 export function creditNiveau(S, p1, nouveaux) {

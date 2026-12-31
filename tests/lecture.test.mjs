@@ -47,3 +47,22 @@ test('valeurs impossibles laissées vides, et c’est dit', () => { const r = li
 for (const [n, t] of Object.entries({ long: 'a'.repeat(3e6), nombres: '1 '.repeat(5e5), mots: 'protéines '.repeat(5e4), pv: ';'.repeat(1e5), accolades: '{'.repeat(1e5), crochets: '[1,'.repeat(1e4), guillemets: '"'.repeat(1e5), geant: '9'.repeat(1e5) + ' kcal', lignes: 'x y; 1; 2; 3; 4; 5; 6\n'.repeat(5e3), paires: 'Calories 5\nProtéines 3 g\n'.repeat(5e3), pages: 'bonjour à tous\n'.repeat(1e5), html: '\0\u202E<img src=x onerror=alert(1)>; 10; 20; 1; 2; 1; 0' })) test(`entrée hostile : ${n}`, () => { const t0 = performance.now(), r = lire(t); assert.ok(r.lignes.length <= MAX.lignes); for (const l of r.lignes) { assert.ok(l.n.length <= MAX.nom); for (const x of l.v) assert.ok(x === null || (Number.isFinite(x) && x >= 0)); } assert.ok(performance.now() - t0 < 1500, `${Math.round(performance.now() - t0)} ms`); });
 test('nombres : virgule, point et milliers', () => { for (const [s, e, x] of [['4,9', 0, 4.9], ['4.9', 0, 4.9], ['1 250', 1, 1250], ['1,250', 1, 1250], ['1.250', 1, 1250], ['0,125', 1, 0.125], ['1,234.5', 1, 1234.5], ['1.234,5', 1, 1234.5], ['12,500', 0, 12.5]]) assert.equal(nombre(s, !!e), x, s); });
 test('énergie calculée 4/4/9 et écart inhabituel', () => { assert.equal(calculee([null, 30, 40, 10, null]), 370); assert.equal(calculee([null, 30, null, 10, null]), null); assert.equal(ecartEnergie([380, 30, 40, 10, null]), null); assert.equal(ecartEnergie([900, 30, 40, 10, null]), 370); assert.equal(ecartEnergie([null, 30, 40, 10, null]), null); });
+// Trouvés à la troisième attaque : l'énergie en dernier décalait les macros, et une liste numérotée prenait le poids pour des protéines.
+const v4 = (t, k = 0) => lire(t).lignes[k]?.v.slice(0, 4);
+test('énergie en dernier : les macros ne glissent pas', () => {
+  const A = ['Protéines : 32 g', 'Glucides : 45 g', 'Lipides : 12 g', 'Énergie : 416 kcal'];
+  for (const s of ['\n', ' ', ', ', ' | ']) assert.deepEqual(v4(A.join(s)), [416, 32, 45, 12], JSON.stringify(s));
+  assert.deepEqual(v4('Lipides 12 g\nGlucides 45 g\nProtéines 32 g\nCalories 416 kcal'), [416, 32, 45, 12]);
+  assert.deepEqual(v4('32 g protéines\n45 g glucides\n12 g lipides\n416 kcal'), [416, 32, 45, 12]);
+  assert.deepEqual(v4('416 kcal\n32 g de protéines\n45 g de glucides\n12 g de lipides'), [416, 32, 45, 12]);
+  assert.deepEqual(v4('Protein\n32 g\nCarbs\n45 g\nFat\n12 g\nEnergy\n416 kcal'), [416, 32, 45, 12]);
+});
+test('liste numérotée ou quantité : le poids du nom n’est pas une protéine', () => {
+  for (const n of ['', '1. ', '2) ', '- ', '3 - ', '2 ', '2 x ']) assert.deepEqual(v4(`${n}Barre de protéines 60 g : 200 kcal, protéines 20 g, glucides 22 g, lipides 7 g`), [200, 20, 22, 7], n);
+  assert.deepEqual(v4('32 grammes de protéines, 45 grammes de glucides, 12 grammes de lipides'), [null, 32, 45, 12]);
+});
+test('« 100 g carbs » dans une liste n’est pas un titre de colonne', () => {
+  const r = lire('- Poulet vanille, 650 calories, 28 g protein, 100 g carbs, 15,3 g fat, 5 g fiber\n- Lait faible en gras, 751 calories, 30 g protein, 98,5 g carbs, 26,3 g fat, 5 g fiber').lignes;
+  assert.deepEqual(r.map((x) => x.v), [[650, 28, 100, 15.3, 5], [751, 30, 98.5, 26.3, 5]]);
+  assert.deepEqual(lire('Nom;kcal/100g;Protéines pour 100 g;Glucides_100g;Lipides (100 g)\nRiz;130;2,7;28;0,3').lignes[0].v.slice(0, 4), [130, 2.7, 28, 0.3]);
+});
