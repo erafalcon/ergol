@@ -42,7 +42,7 @@ Contraste sur noir : gris1 au-dessus de 9:1, gris2 au-dessus de 6:1.
 `js/lecture.js` lit texte, CSV et JSON. Un nombre n'est pris que s'il est rattaché à un nutriment nommé; le reste demeure vide. Rien ne s'enregistre avant l'écran « Vérifie avant d'ajouter ». Champs d'une entrée : `tot` portion entière, `kc` énergie calculée, `est` estimation, `ph` photo, `ac` à compléter. Les styles sont dans `css/suivi.css`.
 
 ## Composants et états
-- `.b` action principale, `.b2` secondaire, `.lien` tertiaire. États : pressé (réduction à 97 % et onde depuis le doigt), focus (cadre intérieur), désactivé (gris, sans biseau clair), chargement (barre qui balaie).
+- `.b` action principale, `.b2` secondaire, `.lien` tertiaire. États : pressé (voir « Réaction au doigt »), focus (cadre intérieur), désactivé (gris, sans biseau clair), chargement (barre qui balaie).
 - `.ib` icône seule, 48 px. Icônes : grille de 24, trait de 1,5, bouts droits.
 - `.puce` choix parmi plusieurs, `.onglets` vues d'un même sujet, `.bascule` oui ou non.
 - `.ligne` rangée de liste, `.ligne-champ` valeur à saisir au pavé.
@@ -87,3 +87,17 @@ Sept colonnes : la séance en haut, les glucides en barre et en grammes. Orange 
 - `js/entrainement.js`, `nutrition.js`, `motivation.js`, `coach.js` : règles pures. `js/gestes.js` : effet des boutons. `js/store.js` : état et liens. `js/sauvegarde.js` : contrôle des fichiers restaurés.
 - `node tests/voir-simulation.mjs` montre 12 semaines pour huit personnes fictives. `tests/ecrans.mjs` : parcours dans un navigateur, à deux tailles de téléphone (Playwright requis, non livré).
 - Le « 1 » a deux largeurs : proportionnelle partout, fixe seulement où un chiffre change sur place (chronos, charge, pavé). Voir `font-variant-numeric` et `tools/ajouter-un.py`.
+
+## Réaction au doigt : `js/vivant.js` et `css/vivant.css`
+Règle : la réponse part au contact (`pointerdown`), dans la première image, et déborde du pouce. L'action, elle, n'attend jamais une animation.
+
+- **Matière au repos.** Une lampe au-dessus de l'écran. Ce qui se touche est en relief, ce qui se règle est en creux, ce qui se lit est à plat. Le coin coupé du bouton principal est orange : c'est lui qui s'allume.
+- **Contact.** Le bouton s'enfonce et bascule vers le point touché, la lumière entre sous le doigt, deux têtes lumineuses font le tour du contour. **Relâchement** : le contour s'élargit et s'efface, des éclats sortent par le haut, le bouton dépasse sa place puis revient (430 ms). Orange pour l'action principale, blanc pour le reste, bleu pour ce qui s'ajoute, or pour le record.
+- **Choix.** La lumière glisse de l'ancien au nouveau. **Valeurs** : rouleau à crans (toucher, maintenir ou glisser, 14 px par cran), chiffre qui tombe, totaux du jour en direct, valeur qui vole vers le corps ou le total.
+- **Santé, malaise, suppression** : enfoncement et lumière, jamais d'éclats.
+- **Son et vibration.** Une seule table, en haut de `vivant.js`. Aucune vibration sous 14 ms. Les éléments qui défilent sonnent au toucher confirmé, pour ne pas vibrer pendant un défilement.
+- **Pavé.** Il agit au contact, comme un clavier. Le `click` qui suit est ignoré.
+- **Mouvement réduit.** Rien ne bouge; lumière, contour, couleur, son et vibration restent. Si c'est le téléphone qui le demande, un avis le dit une seule fois (`mvtDit`) et propose « Mouvement complet ».
+- **Coût.** Un canevas de 340 px de haut, partagé et caché au repos; une seule boucle, arrêtée dès que plus rien ne bouge.
+- `js/morphe.js` : `f.maj()` et `app.maj()` modifient l'écran sur place au lieu de le reconstruire. Conséquence : poser les écouteurs sur `f.el`, jamais sur un bouton après `maj()`, sinon ils s'additionnent.
+- Un nouveau bouton réagit tout seul. Pour lui donner une matière, ajouter une ligne à `MAT`.

@@ -8,6 +8,7 @@ import { compte, record, corpsComplet, finScenes } from '../hud.js';
 import { ecusson } from './niveau.js';
 import { Corps, ZONES } from '../corps.js';
 import * as E from '../entrainement.js';
+import { morpher } from '../morphe.js';
 import * as G from '../gestes.js';
 import { bande } from './plan.js';
 import { texteArret } from '../coach.js';
@@ -157,6 +158,11 @@ const finirNote = () => finNote?.();
 const toutFait = () => A().exos.every((f, i) => f.ok || f.s.length >= A().plan[i].n), aViser = () => (gros || EX().ok || toutFait() || corpsS().complet ? [] : vises(D.exo[Q().x]));
 // Fin du gros plan : la caméra recule et le cercle de repos prend la place du mot.
 const relacher = () => { gros = null; if (!M) return; if (A()?.reposFin) M.classList.remove('pres'); const cache = M.classList.contains('a-note'); M.classList.remove('a-note'); if (A() && Q()) { if (cache) { $('.m-rep', M).lastElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 130, fill: 'backwards' }); tracer(); } C.viser(aViser()); cadrerCorps(); } };
+// Où en est la série affichée par rapport au record. Partagé par l'écran complet et par chaque cran de + et −.
+const viserRecord = (a, q, x, rec, libre) => { const e1 = rm(saisie, q.rir ?? 2), rA = libre && saisie.kg > 0 && x.increment?.mode === 'charge' ? repsRecord([...S.seances, { exos: a.exos }], q.x, saisie.kg) : 0; return { e1, rA, pr: libre && typeRecord(saisie, rec, q.rir ?? 2, rA) }; };
+// Jauge vers le record : --v place le curseur, --ch est la chaleur, de 0 (loin) à 1 (marque atteinte).
+const jaugeRecord = (v, but) => { const p = Math.min(1, v / (but * 1.15)), ch = Math.max(0, Math.min(1, (v / but - 0.7) / 0.3)); return `<div class="regle" style="--v:${p.toFixed(4)};--ch:${ch.toFixed(3)}"><u></u><i></i><b></b></div>`; };
+const motRecord = (q, x, ex, u, charge, { pr, e1, rec, rA }) => (pr === 'reps' ? `${jaugeRecord(saisie.r, rA)}<p>Meilleure série en vue à ${P(saisie.kg)} : ${rA} → ${saisie.r}</p>` : rec && e1 ? `${jaugeRecord(e1, rec.v)}<p>${pr ? `Record en vue : ${P(e1)} estimés` : `Force estimée ${P(e1)}, record ${P(rec.v)}`}</p>` : `<p>${!ex.s.length && q.app?.length ? `Approche : ${q.app.map((o) => `${nb(deKg(o.kg, u), 1)} × ${o.r}`).join(', ')}` : q.regle && !ex.s.length && !q.ech ? e(dit(q, u)) : x.increment?.convention && charge ? e(x.increment.convention[0].toUpperCase() + x.increment.convention.slice(1)) : ''}</p>`);
 function dessinerMission(premier) {
   if (!M) return; const a = A(), q = Q(), sec = premier === true; if (!q) { $('.m-outils', M).innerHTML = ''; fondre($('.m-etat', M), `<div class="rien"><p>Aucun exercice dans cette séance.</p>${bouton('Ajouter un exercice', 'exo-plus', { v: 'b2', i: 'plus' })}</div>`, { sec }); cleBas = ''; M.classList.add('couvre'); return; }
   const x = D.exo[q.x], ex = EX(), d = derniere(S.seances, q.x), u = uP(), libre = permisRecord(a, q), rec = x.un_rm_estime_utile && libre ? meilleur([...S.seances, { id: 'ici', exos: a.exos }], q.x) : null, repos = !!a.reposFin, z = sensible(x);
@@ -165,22 +171,30 @@ function dessinerMission(premier) {
   M.classList.toggle('au-repos', repos); M.classList.toggle('couvre', !repos); M.classList.toggle('pres', !repos || !!gros); dessinerPiste(sec); C.viser(aViser()); cadrerCorps();
   const n = ex.s.length + 1, tout = toutFait();
   const hr = repos ? `<div class="repos"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" pathLength="1"/><circle class="aig" cx="100" cy="100" r="92" pathLength="1" stroke-dasharray="1"/></svg><div><span>Repos</span><output role="timer">${chrono(Math.ceil((a.reposFin - Date.now()) / 1000), false)}</output></div></div>` : `<div class="m-nom"><p>Série ${n}${n <= q.n ? ` de ${q.n}` : ', en plus'}</p><h2>${e(x.nom)}</h2><dl><dt>Dernière fois</dt><dd>${d ? mieux(d.s, q.sec) : 'première fois'}</dd><dt>Visé</dt><dd>${q.seuil > q.b ? `${q.a} à ${q.seuil}` : `${q.a} à ${q.b}`} ${q.sec ? 's' : 'rép.'}</dd>${q.ech ? '' : `<dt>Garde en réserve</dt><dd>${q.rir ?? 2} ${q.sec ? 'bonnes secondes' : 'rép.'}</dd>`}</dl>${q.cote ? `<p>Côté ${q.cote} en premier</p>` : ''}${q.palier ? `<p class="sens">${e(q.palierNom)}</p>` : q.variante && z ? `<p class="sens">${e(q.variante)}</p>` : ''}</div>`;
-  const mode = x.increment?.mode, charge = mode === 'charge' || mode === 'assistance', e1 = rm(saisie, q.rir ?? 2), rA = libre && saisie.kg > 0 && mode === 'charge' ? repsRecord([...S.seances, { exos: a.exos }], q.x, saisie.kg) : 0, pr = libre && typeRecord(saisie, rec, q.rir ?? 2, rA);
-  const roue = (k, t, val, un) => `<div class="roue"><span>${t}</span><div><button class="gros" data-pas="${k}:-1" aria-label="${t}, moins">${ic('moins', 28)}</button><button class="val" data-val="${k}">${val}<small>${un}</small></button><button class="gros" data-pas="${k}:1" aria-label="${t}, plus">${ic('plus', 28)}</button></div></div>`;
+  const mode = x.increment?.mode, charge = mode === 'charge' || mode === 'assistance', { e1, rA, pr } = viserRecord(a, q, x, rec, libre);
+  const roue = (k, t, val, un) => `<div class="roue"><span>${t}</span><div><button class="gros" data-pas="${k}:-1" aria-label="${t}, moins">${ic('moins', 28)}</button><button class="val" data-val="${k}" aria-label="${t} : ${val}${un ? ` ${un}` : ''}. Touche pour taper, glisse pour régler"><i class="crans"></i><span class="rl">${val}</span><small>${un}</small></button><button class="gros" data-pas="${k}:1" aria-label="${t}, plus">${ic('plus', 28)}</button></div></div>`;
   const outils = `<div class="outils"><button data-a="echanger">${ic('echange', 22)}Remplacer</button><button data-a="douleur">${ic('douleur', 22)}Douleur</button><button data-a="malaise">${ic('alerte', 22)}Malaise</button><button data-a="exo-plus">${ic('plus', 22)}Exercice</button><button data-a="annuler-serie" ${a.exos.some((f) => f.s.length) ? '' : 'disabled'}>${ic('effacer', 22)}Annuler</button></div>`;
-  const mot = pr === 'reps' ? `<p>Meilleure série en vue à ${P(saisie.kg)} : ${rA} → ${saisie.r}</p>` : rec && e1 ? `<div class="regle"><i style="left:${Math.min(100, (e1 / (rec.v * 1.15)) * 100)}%"></i><b style="left:${100 / 1.15}%"></b></div><p>${pr ? `Record en vue : ${P(e1)} estimés` : `Force estimée ${P(e1)}, record ${P(rec.v)}`}</p>` : `<p>${!ex.s.length && q.app?.length ? `Approche : ${q.app.map((o) => `${nb(deKg(o.kg, u), 1)} × ${o.r}`).join(', ')}` : q.regle && !ex.s.length && !q.ech ? e(dit(q, u)) : x.increment?.convention && charge ? e(x.increment.convention[0].toUpperCase() + x.increment.convention.slice(1)) : ''}</p>`;
+  const mot = motRecord(q, x, ex, u, charge, { pr, e1, rec, rA });
   const hb = repos ? `${reserve}<p class="suivant">${tout ? 'Toutes les séries prévues sont faites' : `Ensuite : ${e(x.nom)}, série ${Math.min(n, q.n)}`}</p><div class="trois">${bouton('−15 s', 'repos:-15', { v: 'b2' })}${bouton('+15 s', 'repos:15', { v: 'b2' })}${bouton(tout ? 'Terminer' : 'Passer', tout ? 'terminer' : 'repos-fin')}</div>` : `<div class="roues">${charge ? roue('kg', mode === 'assistance' ? 'Assistance' : 'Charge', nb(deKg(saisie.kg, u), 1), u) : ''}${roue('r', q.sec ? 'Durée' : 'Répétitions', saisie.r, q.sec ? 's' : '')}</div><div class="viser ${pr ? 'pr' : ''}">${mot}</div><button class="b b1 geant" data-a="serie"><span>Série faite</span></button><div class="fin-exo">${ex.s.length && !ex.ok ? `<button class="lien centre" data-a="confirmer-exo">Terminer cet exercice maintenant</button>` : ''}</div>`;
-  const oz = $('.m-outils', M); if (oz.innerHTML !== outils) oz.innerHTML = outils; // les outils ne clignotent pas : ils sont hors du fondu
+  const oz = $('.m-outils', M); morpher(oz, outils); // les outils ne clignotent pas : ils sont hors du fondu
   // Fondu seulement quand l'état change. Une valeur qui change se remplace sur place.
   const cr = `${repos}|${a.i}|${repos ? '' : ex.s.length}`, cb = `${cr}|${repos ? `${!!reserve}|${a.der}` : ''}`;
-  if (cr !== cleRep) { fondre($('.m-rep', M), hr, { sec, dy: repos ? 0 : 8, retard: 70 }); if (repos && !M.classList.contains('a-note') && !sec) tracer(); } else if (!repos) $('.m-rep', M).lastElementChild.innerHTML = hr;
-  if (cb !== cleBas) { bascule = performance.now(); fondre($('.m-etat', M), hb, { sec }); } else { const o = $('.regle i', M)?.style.left; $('.m-etat', M).lastElementChild.innerHTML = hb; const i = $('.regle i', M); if (o && i && o !== i.style.left) { const v = i.style.left; i.style.left = o; i.offsetWidth; i.style.left = v; } } if (cb !== cleBas) relogerAvis(); cleRep = cr; cleBas = cb;
+  if (cr !== cleRep) { fondre($('.m-rep', M), hr, { sec, dy: repos ? 0 : 8, retard: 70 }); if (repos && !M.classList.contains('a-note') && !sec) tracer(); } else if (!repos) morpher($('.m-rep', M).lastElementChild, hr);
+  if (cb !== cleBas) { bascule = performance.now(); fondre($('.m-etat', M), hb, { sec }); } else morpher($('.m-etat', M).lastElementChild, hb); if (cb !== cleBas) relogerAvis(); cleRep = cr; cleBas = cb;
 }
+// Un cran de charge ou de répétitions. Rend false à la butée. La jauge vers le record suit tout de suite; le reste de l'écran attend la fin du geste (poser).
+export function cran(k, s) {
+  if (!M || !Q() || A().reposFin) return false; const q = Q(), x = D.exo[q.x], u = uP(), v0 = saisie[k]; if (k === 'r') saisie.r = Math.max(1, saisie.r + s * (q.sec ? 5 : 1)); else { const p = pas(x); saisie.kg = versKg(Math.max(0, Math.round((deKg(saisie.kg, u) + s * p) / p) * p), u); }
+  const bouge = Math.abs(saisie[k] - v0) > 1e-6, b = $(`[data-val=${k}]`, M), txt = k === 'r' ? String(saisie.r) : nb(deKg(saisie.kg, u), 1), v = $('.couche:not(.sort) .viser', M); dispatchEvent(new CustomEvent('ergol-cran', { detail: { el: b, txt, sens: s, bouge } })); retour('cran'); if (b) $('.rl', b).textContent = txt;
+  if (bouge && v) { const a = A(), libre = permisRecord(a, q), rec = x.un_rm_estime_utile && libre ? meilleur([...S.seances, { id: 'ici', exos: a.exos }], q.x) : null, r = viserRecord(a, q, x, rec, libre); v.classList.toggle('pr', !!r.pr); morpher(v, motRecord(q, x, EX(), u, x.increment?.mode === 'charge' || x.increment?.mode === 'assistance', { ...r, rec })); }
+  return bouge;
+}
+export const poser = () => dessinerMission(), vue3d = () => C;
 // Appui long sur + ou − : la valeur défile de plus en plus vite.
 let repete = null;
 addEventListener('pointerdown', (v) => {
   const t = v.target.closest?.('.mission [data-pas]'); if (!t) return; const [k, s] = t.dataset.pas.split(':'); let d = 380;
-  const f = () => { const x = D.exo[Q().x]; if (k === 'r') saisie.r = Math.max(1, saisie.r + s * (Q().sec ? 5 : 1)); else { const p = pas(x), u = uP(); saisie.kg = versKg(Math.max(0, Math.round((deKg(saisie.kg, u) + s * p) / p) * p), u); } retour('cran'); const b = M && $(`[data-val=${k}]`, M); if (b) b.firstChild.textContent = k === 'r' ? saisie.r : nb(deKg(saisie.kg, uP()), 1); };
+  const f = () => cran(k, +s);
   const g = () => { f(); d = Math.max(60, d * 0.8); repete = setTimeout(g, d); }; f(); clearTimeout(repete); repete = setTimeout(g, d);
   const fin = () => { clearTimeout(repete); removeEventListener('pointerup', fin); removeEventListener('pointercancel', fin); setTimeout(dessinerMission, 90); }; addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
 });

@@ -121,5 +121,7 @@ agir({
   tourner: () => { retour('touche'); C?.tourner(!C.dos); libVue(); },
   'liste-muscles': () => { retour('touche'); const W = corps(); const f = feuille(() => `<p class="officiel">${W.n} sur ${W.total} complets</p><ul>${[...D.muscles].sort((a, b) => W.L[b.id] - W.L[a.id]).map((m) => `<li><button class="ligne" data-m="${m.id}"><span><b>${e(m.nom)}</b>${jauge('lm-' + m.id, W.L[m.id], W.complet ? 'or' : 'froid')}</span><em>${nb(W.series[m.id] || 0, 1)}<small>sur ${nb(dose(m, W.prevu), 1)} séries</small></em></button></li>`).join('')}</ul>`, { titre: 'Muscles de la semaine', plein: true }); f.el.addEventListener('click', (v) => { const t = v.target.closest('[data-m]'); if (t) { f.fermer(); setTimeout(() => { C?.tourner(/arriere$/.test(D.muscle[t.dataset.m].vue) && D.muscle[t.dataset.m].vue !== 'avant_et_arriere'); muscle(t.dataset.m); }, 320); } }); },
 });
+// Prises pour vivant.js : la vue 3D, et un arc qui réagit au doigt ('en' énergie, 'pr' protéines, 'so' socle).
+export const vue3d = () => C, pulser = (k, v) => { if (A && !calme()) A[k].pousse(v); };
 // L'écran part : on libère sa vue 3D. La fermeture vise cette vue-là, pas celle du prochain passage.
 export const quitter = () => { const c = C, a = A; finOr?.(); a?.ro.disconnect(); return () => c?.detruire(); };
