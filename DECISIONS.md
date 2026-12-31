@@ -132,4 +132,4 @@ Aucune donnée réelle dans le code, les tests ou la démo. Seul appel externe f
 Le pavé répond au contact, donc glisser le doigt à partir d'une touche écrit un chiffre. C'est gardé : la réponse immédiate compte plus, et la touche d'effacement est à côté.
 
 ## Texte collé de plusieurs lignes
-Rien n'est coché d'avance : la personne coche ce qu'elle a mangé, ou « Tout cocher ». Un résumé, un total ou un reste à manger ressemble trop à un aliment pour être deviné. Une ligne seule, un tableau, un CSV, un JSON et le format demandé par l'app restent cochés. Un total probable reste visible et n'entre pas dans « Tout cocher ».
+Rien n'est coché d'avance : la personne coche ce qu'elle a mangé, ou « Tout cocher ». Un résumé, un total ou un reste à manger ressemble trop à un aliment pour être deviné. Même règle pour un tableau, un CSV ou un JSON de plusieurs lignes, et pour une ligne qui donne plusieurs valeurs d'un même nutriment. Une ligne claire et le format demandé par l'app restent cochés. Un total probable reste visible et n'entre pas dans « Tout cocher ».
