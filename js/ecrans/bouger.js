@@ -1,4 +1,5 @@
 import { S, D, bilan, corps, mettre, uid, ecrireActif, ecrireReglages, ecrireJour, uP, contexte, preparer, semaine, semaineVue, sansCal, jourDe } from '../store.js';
+import { prevoir as prevoirCopie, copieAuto } from './drive.js';
 import { agir, app, gagner } from '../app.js';
 import { e, ic, bouton, nb, pl, jauge, feuille, avis, relogerAvis, fondre, pasEcrit, demander, confirmer, unefois, $ } from '../ui.js';
 import { couche } from '../pile.js';
@@ -273,6 +274,7 @@ async function terminer(arret, signal) {
   if (!stop && reste && !(await confirmer({ titre: 'Terminer la séance', texte: `${n} séries faites, ${reste} non faites. Ce qui est fait compte pour ta semaine.`, oui: 'Terminer', non: 'Continuer' }))) return;
   if (fini) return; fini = true; const av = corpsS(), s = { id: a.id, d: d0, t0: a.t0, t1: Date.now(), type: 'muscu', nom: a.nom, exos: a.exos.filter((f) => f.s.length).map(({ ok, ...f }) => f), douleur: a.douleur, ...Object.fromEntries(['c', 'prog', 'vol', 'allege', 'reprise', 'legere', 'courte'].filter((k) => a[k]).map((k) => [k, a[k]])), ...(stop ? { arret } : {}), ...(signal ? { signal } : {}), ...(jourDe(d0)?.forme <= 2 || S.seances.some((q) => q.type === 'sport' && q.d === plus(d0, -1)) ? { excuse: true } : {}) };
   const p0 = bilan().pts; let info = null, med = []; try { med = (await gagner(async () => { info = await G.finirSeance(s); await ecrireActif(null); }, { muet: true, sobre: stop })).nouv; } catch (x) { fini = false; pasEcrit(x, 'Séance pas encore enregistrée. Libère de l’espace, puis touche Terminer.'); return; }
+  if (!stop) copieAuto(); // la séance est déjà enregistrée : la copie part à côté, dans le même geste
   const ap = corps(d0), pts = bilan().pts - p0; fermerMission(); await pause(320);
   if (stop) { consigne(s); return; } // la santé d'abord, et seule
   if (ap.complet && !av.complet) corpsComplet({ total: ap.total, semaine: `Semaine du ${dire(ap.lundi, 'date')}`, muscles: D.muscles.map((m) => m.id) });
@@ -306,7 +308,7 @@ function corrigerSerie(x, y) {
 }
 // !A() : l'écran se ferme encore, la séance est déjà rangée.
 async function clicMission(v) {
-  const t = v.target.closest('button'); if (!t || t.disabled || !A() || !M) return; if (t.closest('.m-bas') && performance.now() - bascule < 180) { v.stopPropagation(); return; } const d = t.dataset; // deux touches rapides ne sautent pas le repos
+  const t = v.target.closest('button'); if (!t || t.disabled || !A() || !M) return; prevoirCopie(); if (t.closest('.m-bas') && performance.now() - bascule < 180) { v.stopPropagation(); return; } const d = t.dataset; // deux touches rapides ne sautent pas le repos
   if (d.rir) { v.stopPropagation(); retour('cran'); A().exos[A().der].rir = +d.rir; await sauver(); t.classList.add('actif'); const z = t.closest('.reserve'); z.inert = true; z.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => { if (!z.isConnected || !M) return; z.style.visibility = 'hidden';  }; return; }
   if (d.val) { v.stopPropagation(); const kg = d.val === 'kg', u = uP(), n = await demander({ titre: kg ? 'Charge' : Q().sec ? 'Durée' : 'Répétitions', unite: kg ? u : Q().sec ? 's' : 'rép.', valeur: kg ? deKg(saisie.kg, u) : saisie.r, dec: kg ? 1 : 0, ok: 'OK', zero: kg, max: kg ? 1500 : 600 }); if (n != null) { if (kg) saisie.kg = versKg(n, u); else saisie.r = Math.round(n); dessinerMission(); } return; }
   if (d.aller) { retour('touche'); A().i = +d.aller; A().reposFin = 0; await sauver(); defaut(); dessinerMission(); return; }

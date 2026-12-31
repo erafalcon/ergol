@@ -83,7 +83,7 @@ export function ensemble(plus, moins = {}) { return graver(() => db.ensemble(plu
 // Une photo que plus aucun repas ne montre part après un jour, sauf si une copie d'avant restauration peut encore la réclamer.
 async function menagePhotos() { if (!S.photos.length || S.copie || S.demo !== (memoire.lire('ergol.mode') === 'demo')) return; const vues = new Set(S.entrees.map((e) => e.ph)), l = S.photos.filter((p) => !vues.has(p.id) && p.id !== S.brouillon?.ph && Date.now() - p.t > 864e5).map((p) => p.id); if (l.length) await oter('photos', l).catch(() => {}); }
 // Restaurer : essai à blanc, copie des données actuelles, puis remplacement. Copie et remplacement passent ensemble, ou pas du tout.
-export async function remplacerTout(o, photos) { await graver(() => db.remplacer(Object.fromEntries(LOTS.map((l) => [l, o[l]])), { profil: o.profil, reglages: { ...S.reglages, ...o.reglages }, actif: null, avant: { le: cle(), ...exporter(S) } }, photos)); await ouvrirEtat(); }
+export async function remplacerTout(o, photos) { await graver(() => db.remplacer(Object.fromEntries(LOTS.map((l) => [l, o[l]])), { profil: o.profil, reglages: { ...S.reglages, ...o.reglages }, actif: null, avant: S.profil ? { le: cle(), ...exporter(S) } : null }, photos)); await ouvrirEtat(); }
 export const copieAvant = () => db.lire('avant');
 // Les données telles qu'elles étaient avant la mise à jour qui a changé la base, au format d'une sauvegarde de cette époque.
 export const copieMaj = async () => { const v = await db.lire('avantMaj'); if (!v) return null; const { le, ...o } = v; for (const l of LOTS) o[l] ||= []; return { app: 'ergol', schema: o.profil?.v >= 2 ? 2 : 1, date: new Date(`${le}T12:00:00`).toISOString(), demo: false, ...o }; };

@@ -90,6 +90,15 @@ Sept colonnes : la séance en haut, les glucides en barre et en grammes. Orange 
 - `node tests/voir-simulation.mjs` montre 12 semaines pour huit personnes fictives. `tests/ecrans.mjs` : parcours dans un navigateur, à deux tailles de téléphone (Playwright requis, non livré).
 - Le « 1 » a deux largeurs : proportionnelle partout, fixe seulement où un chiffre change sur place (chronos, charge, pavé). Voir `font-variant-numeric` et `tools/ajouter-un.py`.
 
+## Copie dans Google Drive : `js/drive.js`, `js/ecrans/drive.js`, `css/drive.css`
+- `js/drive.js` n'a aucun écran : `charger()` (script de Google), `jeton()`, `relier()`, `copier(faire, suivi)`, `lister()`, `lire(f)`, `delier()`. Chaque erreur est un `ErrDrive` avec un code; la phrase est dans `MOTS`. Le texte de Google et le jeton ne passent jamais dans un message.
+- `requestAccessToken` ouvre une fenêtre : il doit partir dans le geste. Un bouton « Google » n'est donc actif qu'une fois le script chargé. Script chargé à l'ouverture de « Relier », de Réglages si déjà relié, et au premier toucher d'une séance si une copie automatique est due. Jamais au démarrage.
+- L'état de ce téléphone (relié, adresse du compte, dernière copie, réglages de copie) vit dans `localStorage`, clé `ergol.drive`. Il n'entre ni dans `exporter`, ni dans la restauration, ni dans la base.
+- Un fichier de Drive porte sa semaine, son appareil et ses comptes dans `appProperties` : la liste se lit sans télécharger. Le dossier et les fichiers sont reconnus par ces marques, même renommés.
+- `.dr` état de la copie : nuage, en route ou jamais faite; crochet bleu, copie récente; info, plus de 7 jours. Une erreur reste écrite sous l'état jusqu'à la prochaine réussite.
+- Une copie de Drive et un fichier passent par le même `proposer()` de `reglages.js`.
+- `tests/faux-google.mjs` imite Drive pour `tests/drive.test.mjs` et le parcours `drive`. Il ne prouve rien sur le vrai Google.
+
 ## Réaction au doigt : `js/vivant.js` et `css/vivant.css`
 Règle : la réponse part au contact (`pointerdown`), dans la première image, et déborde du pouce. L'action, elle, n'attend jamais une animation.
 

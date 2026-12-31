@@ -16,5 +16,7 @@ export async function supprimer(ids) { await oter('photos', ids); ids.forEach(ou
 export const poids = (l = S.photos) => l.reduce((a, p) => a + (p.o || 0), 0);
 /* ---------- Sauvegarde : texte base64 dans le fichier, image sur l'appareil ---------- */
 export const enTexte = (b) => new Promise((ok, non) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => non(r.error); r.readAsDataURL(b); });
+// Le fichier de sauvegarde, en morceaux pour un Blob. Les données sont figées tout de suite, avant la première attente.
+export async function morceaux(o, photos = []) { const l = [...photos], b = [JSON.stringify(o)]; if (!l.length) return b; b[0] = `${b[0].slice(0, -1)},"photos":[`; for (const [i, p] of l.entries()) b.push(`${i ? ',' : ''}${JSON.stringify({ id: p.id, d: p.d, t: p.t, b: await enTexte(p.b), m: await enTexte(p.m) })}`); b.push(']}'); return b; }
 const enImage = (t) => { const s = atob(t.slice(t.indexOf(',') + 1)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); };
 export const relirePhotos = (l) => (l || []).map((p) => { const b = enImage(p.b), m = enImage(p.m); return { id: p.id, d: p.d, t: p.t, b, m, o: b.size + m.size }; });
