@@ -80,7 +80,7 @@ function lireBloc(txt, avis) {
   if (q && q.b <= nom.length) nom = nom.slice(0, q.a) + ' ' + nom.slice(q.b).replace(/^\s*(?:de |d'|d’|of )/i, ''); nom = nom.split('\n').filter((l) => /\p{L}/u.test(l)).pop() || ''; nom = nom.replace(/(?:^|[\s,(])(?:env\.?|environ|about|around|approximativement)\s*$/i, '');
   const w = borner(v, avis); return { n: nomPropre(nom.replace(/\(\s*(?:env\.?|environ|about)?\s*\)/i, '')), g: par100 ? 100 : g > 0 && g <= MAX.g ? g : null, v: w, par100, nb: w.filter((x) => x != null).length };
 }
-const TOTAL = /^[^a-z\d]*(?:grand |sous-)?(?:totaux|total|somme|au total|repas (?:complet|au complet)|ensemble du repas|summary|overall|subtotal)\b/, HORS = /^(?:objectif|cible|but|goal|target|restant|reste|remaining|left|budget|brule|depense|burned|exercice|exercise|besoins)\b/;
+const TOTAL = /^[^a-z\d]*(?:grand |sous-)?(?:totaux|total|somme|au total|repas (?:complet|au complet)|ensemble du repas|summary|overall|subtotal)\b/, HORS = /^(?=.{0,48}$)(?=.*\b(?:il (?:te|vous|me) reste|restante?s?|a manger encore|remaining|you have left|left (?:today|for))\b)|^(?:objectif|cible|but|goal|target|restant|reste|remaining|left|budget|brule|depense|burned|exercice|exercise|besoins)\b/;
 // Lignes qui valent à peu près la somme des autres, ou de celles qui les suivent ou les précèdent : un total ou un sous-total, quel que soit son titre.
 // Rien n'est retiré, car un vrai aliment peut tomber juste par hasard : l'écran décoche la ligne et le dit.
 const ener = (x) => x.v[K] ?? calculee(x.v);
@@ -92,7 +92,8 @@ function totaux(l) {
   return T;
 }
 // Filet : une ligne sans nom parmi d'autres, ou une énergie d'un côté et des macros de l'autre, vient souvent d'un seul aliment coupé en deux.
-export const DOUTE = 'Ce texte a peut-être été mal découpé. Vérifie chaque ligne et coche seulement celles à garder.';
+export const DOUTE = 'Un même aliment est peut-être coupé en deux lignes. Regarde bien avant de cocher.';
+// choisir : plusieurs lignes, sauf dans le format fixe demandé par l'app, ou un tableau ambigu. Une phrase de résumé ou un reste à manger y ressemble trop à un aliment : la personne coche elle-même.
 const douteux = (l) => l.length > 1 && (l.some((x) => !x.n) || (l.length === 2 && l[0].v[K] >= 100 && l[0].n !== l[1].n && l[0].v.join() === l[1].v.join()) || l.some((x, i) => i && [[x, l[i - 1]], [l[i - 1], x]].some(([a, b]) => a.v[K] != null && b.v[K] == null && [P, G, L].every((q) => a.v[q] == null || b.v[q] == null))));
 function sansTotal(l, avis) { const r = l.filter((x) => !HORS.test(plat(x.n))), t = r.filter((x) => TOTAL.test(plat(x.n))), a = r.filter((x) => !TOTAL.test(plat(x.n))); if (a.length && t.length) avis.add('La ligne du total n’a pas été comptée en double.'); return a.length ? a : t.slice(0, 1).map((x) => ({ ...x, n: '' })); }
 
@@ -134,18 +135,26 @@ function lireTexte(brut, avis) {
 /* ---------- Tableaux : CSV, TSV, Markdown, et le format fixe demandé à l'assistant ---------- */
 function cellules(l, d) { const r = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const x = l[i]; if (q) { if (x === '"') { if (l[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += x; } else if (x === '"' && !c.trim()) { q = true; c = ''; } else if (x === d) { r.push(c.trim()); c = ''; if (r.length > 200) break; } else c += x; } r.push(c.trim()); return d === '|' && l.trim().startsWith('|') ? r.slice(1, r.at(-1) === '' ? -1 : undefined) : r; }
 const NOMS = /^(?:food(?: name)?|name|nom|aliments?|description|item|plat|recette|produit|product|repas|meal|mets)\b/, POIDS = /^(?:amount|grams?|grammes?|quantite|poids|weight|serving size|portion|qte|g)\b/, DATES = /^(?:date|day|jour)\b/;
-const RE_CEL = new RegExp(`^[~≈\\s]*(${NUM})\\s*(kcal|cal|calories|kj|g|gr|mg)?\\s*$`);
-const cel = (s, i) => { if (s == null || s.length > 40 || /^\s*(?:[?\-–—]+|n\/?[ad]|null|nd|)\s*$/i.test(s)) return null; const m = plat(s).match(RE_CEL); if (!m) return null; const x = nombre(m[1], i === K); return m[2] === 'mg' ? x / 1000 : m[2] === 'kj' ? Math.round(x / 4.184) : x; };
+const RE_CEL = new RegExp(`^[~≈\\s]*(${NUM})(?:\\s*(?:-|–|—|a|to)\\s*(${NUM}))?\\s*(kcal|cal|calories|kj|g|gr|mg)?\\s*$`);
+const cel = (s, i) => { if (s == null || s.length > 40 || /^\s*(?:[?\-–—]+|n\/?[ad]|null|nd|)\s*$/i.test(s)) return null; const m = plat(s).match(RE_CEL); if (!m) return null; const x = m[2] ? (nombre(m[1], i === K) + nombre(m[2], i === K)) / 2 : nombre(m[1], i === K); return m[3] === 'mg' ? x / 1000 : m[3] === 'kj' ? Math.round(x / 4.184) : x; };
+// Tableau tourné : un nutriment par rangée, un aliment par colonne. Remis dans l'autre sens; la personne coche, car une colonne peut être une portion.
+function tourner(txt) {
+  const R = txt.split('\n', 200).filter((l) => l.trim() && !/^[\s|:-]+$/.test(l)); for (const d of ['\t', ';', '|']) {
+    const C = R.filter((l) => l.includes(d)).map((l) => cellules(l.replace(/\*/g, ''), d).slice(0, 20)); if (C.some((r) => r.filter((c) => quel(c) != null).length > 1)) continue; const h = C.findIndex((r) => r.length > 2 && r.slice(1).filter((c) => /\p{L}{2}/u.test(c) && quel(c) == null).length > 1 && quel(r[0]) == null); if (h < 0) continue;
+    const N = C.slice(h + 1).filter((r) => quel(r[0]) != null && r.slice(1).some((c) => /\d/.test(c))); if (new Set(N.map((r) => quel(r[0]))).size < 2) continue;
+    return [['Aliment', ...N.map((r) => r[0])], ...C[h].slice(1).map((n, j) => [n || `Colonne ${j + 1}`, ...N.map((r) => r[j + 1] ?? '')])].map((r) => r.map((c) => c.replace(/;/g, ',')).join(';')).join('\n');
+  } return null;
+}
 function lireTableau(txt, avis, jour) {
   const L1 = txt.split('\n', 50000).map((l) => l.slice(0, 4000)).filter((l) => l.trim() && !/^[\s|:-]+$/.test(l) && !/^\s*```/.test(l));
   for (const d of ['\t', ';', '|', ',']) for (let h = 0; h < Math.min(L1.length - 1, 12); h++) {
-    if (!L1[h].includes(d)) continue; const H = cellules(L1[h].replace(/\*/g, ''), d).slice(0, 80), nu = H.filter((c) => quel(c) != null), tous100 = nu.length > 1 && nu.every((c) => /(?<![\d.,])100 ?(?:g|ml)(?![a-z])/i.test(c)), re100 = tous100 ? /(?<![\d.,])100(?!\d)|\(.*\)/g : /(?<=[a-z_/([]\s*)100(?!\d)|\(.*\)/gi, col = H.map((c) => (c.length > 60 || /\d/.test(c.replace(re100, '')) ? null : quel(c))), vus = new Set(col.filter((c) => c != null)); if (vus.size < 2) continue;
-    const joule = (j) => /kj|joule/i.test(H[j]) && !/kcal/i.test(H[j]), ix = (i) => { const l = col.map((c, j) => (c === i ? j : -1)).filter((j) => j >= 0); return (i === K ? l.find((j) => !joule(j)) : undefined) ?? l[0] ?? -1; }, I = [K, P, G, L, F].map(ix), kj = I[K] >= 0 && joule(I[K]), Hp = H.map(plat);
+    if (!L1[h].includes(d)) continue; const H = cellules(L1[h].replace(/\*/g, ''), d).slice(0, 80), Hl = H.map((c) => plat(c).replace(/\s*\(g\)$/, '')), nu = H.filter((c) => quel(c) != null), tous100 = nu.length > 1 && nu.every((c) => /(?<![\d.,])100 ?(?:g|ml)(?![a-z])/i.test(c)), re100 = tous100 ? /(?<![\d.,])100(?!\d)|\(.*\)/g : /(?<=[a-z_/([]\s*)100(?!\d)|\(.*\)/gi, col = H.map((c) => (c.length > 60 || /\d/.test(c.replace(re100, '')) ? null : quel(c))); if (Hl.includes('p') && (Hl.includes('l') || Hl.includes('f'))) Hl.forEach((c, j) => { const i = { p: P, g: G, c: G, l: L, f: Hl.includes('l') ? F : L }[c]; if (i != null && !col.includes(i)) col[j] = i; }); const vus = new Set(col.filter((c) => c != null)); if (vus.size < 2) continue;
+    const joule = (j) => /kj|joule/i.test(H[j]) && !/kcal/i.test(H[j]), ix = (i) => { const l = col.map((c, j) => (c === i ? j : -1)).filter((j) => j >= 0 && !/%|\b(?:vq|dv)\b/i.test(H[j])), por = (j) => !/100 ?(?:g|ml)/i.test(H[j]); return (i === K ? l.find((j) => !joule(j) && por(j)) ?? l.find((j) => !joule(j)) : undefined) ?? l.find(por) ?? l[0] ?? -1; }, I = [K, P, G, L, F].map(ix), c100 = H.map((c) => /100 ?(?:g|ml)/i.test(c)), choix = I.filter((j) => j >= 0), nb100 = choix.filter((j) => c100[j]).length, mele = nb100 > 0 && nb100 < choix.length, deux = [K, P, G, L, F].some((i) => col.filter((c, j) => c === i && !joule(j)).length > 1), kj = I[K] >= 0 && joule(I[K]), Hp = H.map(plat);
     let iN = Hp.findIndex((c, j) => col[j] == null && /^(?:food|name|nom|aliment|description|item|plat|recette|produit|product|mets)/.test(c)); if (iN < 0) iN = Hp.findIndex((c, j) => col[j] == null && NOMS.test(c)); if (iN < 0 && !Hp[0]) iN = 0;
-    const iG = Hp.findIndex((c, j) => col[j] == null && POIDS.test(c)), iD = Hp.findIndex((c, j) => col[j] == null && DATES.test(c)), cent = H.some((c, j) => col[j] != null && /100 ?g/i.test(c)); let R = L1.slice(h + 1).map((l) => cellules(l, d)).filter((r) => r.length >= Math.min(H.length, 3));
+    const iG = Hp.findIndex((c, j) => col[j] == null && POIDS.test(c)), iD = Hp.findIndex((c, j) => col[j] == null && DATES.test(c)), cent = choix.length > 0 && nb100 === choix.length; let R = L1.slice(h + 1).map((l) => cellules(l, d)).filter((r) => r.length >= Math.min(H.length, 3));
     if (iD >= 0) { const J = [...new Set(R.map((r) => r[iD]).filter((x) => /\d/.test(x || '')))]; if (J.length > 1) { const iso = J.every((x) => /^\d{4}-/.test(x)), j = (jour && J.find((x) => x.startsWith(jour))) || (iso ? [...J].sort().at(-1) : J.at(-1)); R = R.filter((r) => r[iD] === j); avis.add(`Le fichier contient ${J.length} jours. Seul le ${j.slice(0, 20)} est lu.`); } }
-    const out = R.slice(0, 500).map((r) => { const v = borner(I.map((j, i) => { if (j < 0) return null; const x = cel(r[j], i); return i === K && kj && x != null ? Math.round(x / 4.184) : x; }), avis), qs = iG >= 0 ? r[iG] : null, g = qs == null ? null : /^g(?:ram|r|$)|\(g\)|gramm/.test(Hp[iG]) ? cel(qs, F) : cel(qs.slice(0, 80).match(/(\d[\d.,]*\s*g)(?:r|rammes?|rams?)?\s*\)?$/i)?.[1], F); return { n: nomPropre(iN >= 0 ? r[iN] || '' : ''), g: cent && !(g > 0) ? 100 : g > 0 && g <= MAX.g ? g : null, v: cent && g > 0 ? v.map((x) => (x == null ? null : Math.round(x * g) / 100)) : v, par100: cent && !(g > 0), nb: v.filter((x) => x != null).length }; }).filter((x) => x.nb);
-    if (kj && out.length) avis.add('L’énergie en kJ a été convertie en kcal.'); if (out.length) return sansTotal(out, avis);
+    const out = R.slice(0, 500).map((r) => { const v = borner(I.map((j, i) => { if (j < 0) return null; const x = cel(r[j], i); return i === K && kj && x != null ? Math.round(x / 4.184) : x; }), avis), qs = iG >= 0 ? r[iG] : null, g = qs == null ? null : /^g(?:ram|r|$)|\(g\)|gramm/.test(Hp[iG]) ? cel(qs, F) : cel(qs.slice(0, 80).match(/(\d[\d.,]*\s*g)(?:r|rammes?|rams?)?\s*\)?$/i)?.[1], F); return { n: nomPropre(iN >= 0 ? r[iN] || '' : ''), g: cent && !(g > 0) ? 100 : g > 0 && g <= MAX.g ? g : null, v: nb100 ? v.map((x, i) => (x == null || !c100[I[i]] ? x : g > 0 ? Math.round(x * g) / 100 : cent ? x : null)) : v, par100: cent && !(g > 0), nb: v.filter((x) => x != null).length }; }).filter((x) => x.nb);
+    if (kj && out.length) avis.add('L’énergie en kJ a été convertie en kcal.'); if (out.length) { const z = sansTotal(out, avis); z.flou = mele || deux; if (z.flou) avis.add('Le tableau donne plusieurs valeurs par nutriment. Vérifie que ce sont celles de ta portion.'); return z; }
   }
   // Format fixe, sans en-tête : nom; grammes; kcal; protéines; glucides; lipides; fibres.
   for (const d of [';', '|', '\t', ',']) {
@@ -154,7 +163,7 @@ function lireTableau(txt, avis, jour) {
       const z = r.slice(1).map((c) => c.replace(/\.$/, '')), A = (o) => [0, 1, 2, 3, 4].map((i) => cel(z[o + i], i)); let g = null, v;
       if (z.length === 6) { g = cel(z[0], F); v = A(1); } else { const a = A(1), b = A(0), ok = (x) => x[K] != null && calculee(x) != null && ecartEnergie(x) == null; if (/g/i.test(z[0]) || (ok(a) && !ok(b))) { g = cel(z[0], F); v = a; } else if (/cal/i.test(z[0]) || (ok(b) && !ok(a))) v = b; else { v = VIDE(); avis.add('Une ligne a une colonne de moins que prévu : ses chiffres sont à entrer.'); } }
       v = borner(v, avis); out.push({ n: nomPropre(r[0]), g: g > 0 && g <= MAX.g ? g : null, v, par100: false, nb: v.filter((x) => x != null).length || 1 });
-    } if (out.length) return sansTotal(out, avis);
+    } if (out.length) { const z = sansTotal(out, avis); z.fixe = true; return z; }
   } return null;
 }
 
@@ -173,13 +182,13 @@ function lireObjet(o, avis, prof = 0) {
 }
 
 export function lire(brut, { jour = '' } = {}) {
-  const avis = new Set(), fin = (l, quoi) => { const r = (l || []).filter((x) => x.nb); if (r.length > MAX.lignes) avis.add(`Seules les ${MAX.lignes} premières lignes sont lues.`); const T = totaux(r), doute = !T.size && quoi === 'texte' && douteux(r); if (doute) avis.add(DOUTE); if (T.size) avis.add(T.size > 1 ? 'Des lignes ressemblent à des totaux. Elles sont décochées, pour ne rien compter deux fois.' : `${[...T].map((i) => (r[i].n ? `« ${r[i].n} »` : 'Une ligne'))[0]} ressemble au total des autres lignes. La ligne est décochée, pour ne rien compter deux fois.`);
-    return { lignes: r.slice(0, MAX.lignes).map(({ nb, ...x }, i) => ({ ...x, par100: !!x.par100, ...(T.has(i) ? { total: true } : {}) })), avis: [...avis], quoi, doute: doute || T.size > 0 }; };
+  const avis = new Set(), fin = (l, quoi) => { const r = (l || []).filter((x) => x.nb); if (r.length > MAX.lignes) avis.add(`Seules les ${MAX.lignes} premières lignes sont lues.`); const T = totaux(r), choisir = r.length > 1 ? !l.fixe : r.length > 0 && (!!l.flou || (quoi === 'texte' && [...avis].some((q) => q.startsWith('Plusieurs valeurs')))); if (choisir && douteux(r.filter((_, i) => !T.has(i)))) avis.add(DOUTE); if (T.size) avis.add(T.size > 1 ? 'Des lignes ressemblent à des totaux. Avec le détail, elles compteraient deux fois.' : `${[...T].map((i) => (r[i].n ? `« ${r[i].n} »` : 'Une ligne'))[0]} ressemble au total des autres lignes. Avec elles, tout compterait deux fois.`);
+    return { lignes: r.slice(0, MAX.lignes).map(({ nb, ...x }, i) => ({ ...x, par100: !!x.par100, ...(T.has(i) ? { total: true } : {}) })), avis: [...avis], quoi, choisir, doute: choisir || T.size > 0 }; };
   let t = propre(String(brut ?? '').slice(0, MAX.octets)); if (!t.trim()) return { lignes: [], avis: [], quoi: 'vide' };
   if (/Réponds seulement avec une ligne par aliment/.test(t)) return { lignes: [], avis: ['C’est le texte à envoyer, pas la réponse. Copie la réponse de l’assistant, puis reviens.'], quoi: 'demande' };
   const bout = (() => { const a = t.search(/[{[]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')); return a >= 0 && b > a ? t.slice(a, b + 1) : null; })();
   for (const s of [t, bout]) if (s && /^\s*[{[]/.test(s)) { let o; try { o = JSON.parse(s); } catch { continue; } if (o?.app === 'ergol') return { lignes: [], avis: ['C’est une sauvegarde Ergol. Restaure-la dans Réglages, Tes données.'], quoi: 'ergol' }; const l = lireObjet(o, avis); if (l.length) return fin(sansTotal(l, avis), 'json'); }
-  t = t.replace(/\*\*|__/g, ''); const tab = lireTableau(t, avis, jour); if (tab?.length) return fin(tab, 'tableau'); if (t.length > 60000) { t = t.slice(0, 60000); avis.add('Le texte est long : seul le début est lu.'); } return fin(lireTexte(t, avis), 'texte');
+  t = t.replace(/\*\*|__/g, ''); const inv = tourner(t), li = inv && lireTableau(inv, avis, jour); if (li?.length) return fin(li, 'texte'); const tab = lireTableau(t, avis, jour); if (tab?.length) return fin(tab, 'tableau'); if (t.length > 60000) { t = t.slice(0, 60000); avis.add('Le texte est long : seul le début est lu.'); } return fin(lireTexte(t, avis), 'texte');
 }
 // Le texte envoyé avec la photo. Le format fixe se lit sans ambiguïté au retour.
 export const DEMANDE = `Voici la photo de mon repas. Estime chaque aliment visible.
