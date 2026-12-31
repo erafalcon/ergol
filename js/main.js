@@ -10,6 +10,8 @@ import * as bouger from './ecrans/bouger.js';
 import * as progres from './ecrans/progres.js';
 import * as niveau from './ecrans/niveau.js';
 import { accueillir } from './ecrans/reglages.js';
+import { reprendre } from './ecrans/photo.js';
+import './ecrans/pesee.js';
 const E = { accueil, manger, bouger, progres, niveau }, ORDRE = Object.keys(E), NOMS = { accueil: 'Accueil', manger: 'Repas', bouger: 'Séances', progres: 'Progrès', niveau: 'Niveau' }, racine = $('#app'); let vue = null, trait = null;
 const COURBE = 'cubic-bezier(.16,1,.3,1)';
 let ancienId = null;
@@ -29,7 +31,7 @@ app.maj = (sens) => { suivreCalme(); if (!vue) return; if (S.profil && !semaine(
 function nav() { for (const b of $$('nav [data-a]')) { const on = b.dataset.a === `aller:${app.ecran}`; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); } trait?.vers(ORDRE.indexOf(app.ecran)); }
 function monter() {
   racine.innerHTML = `${S.demo ? '<div class="demo" role="note"><span>Démo : données fictives</span><button data-a="demo-fin">Retirer</button></div>' : ''}<div class="pile-ecrans"></div><nav aria-label="Navigation"><i class="trait"></i>${ORDRE.map((k) => `<button data-a="aller:${k}">${ic(k)}<span>${NOMS[k]}</span></button>`).join('')}</nav>`; document.body.classList.toggle('mode-demo', S.demo);
-  const t = $('nav .trait'); trait = ressort(0, (v) => { t.style.transform = `translate3d(${v * 100}%,0,0)`; }, RAIDE); vue = null; app.ecran = 'accueil'; poser(0); nav(); if (S.actif) bouger.ouvrirMission();
+  const t = $('nav .trait'); trait = ressort(0, (v) => { t.style.transform = `translate3d(${v * 100}%,0,0)`; }, RAIDE); vue = null; app.ecran = 'accueil'; poser(0); nav(); if (S.actif) bouger.ouvrirMission(); else reprendre().catch(pasEcrit);
 }
 agir({ aller: (id) => app.aller(id), 'fermer-feuille': () => feuilleOuverte()?.fermer(), 'relancer': () => location.reload() });
 document.addEventListener('ergol', (v) => ACT[v.detail]?.());

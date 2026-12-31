@@ -1,4 +1,4 @@
-import { S, D, bilan, corps, uP, uL, deL, sauvegardeDue, ecrireReglages, semaine, semaineVue, sansCal } from '../store.js';
+import { S, D, bilan, corps, uP, uL, deL, sauvegardeDue, aCompleter, tendancePoids, ecrireReglages, semaine, semaineVue, sansCal } from '../store.js';
 import { agir, app, repasDuMoment } from '../app.js';
 import { Corps, ZONES } from '../corps.js';
 import { e, ic, bouton, num, nb, signe, animer, compter, feuille, jauge, $ } from '../ui.js';
@@ -9,6 +9,7 @@ import { etatSemaine } from '../entrainement.js';
 import { conseilDuJour, retenir, TYPE, nomCourt } from './plan.js';
 import { ressort, borne, chaque, son, retour, calme, AMPLE } from '../fx.js';
 import { frequents } from './manger.js';
+import { peseeDue } from './pesee.js';
 import { prochaine, tonArt } from './bouger.js';
 let C = null, demarre = false, A = null, bilanDe = null;
 const FROID = '#7cc7ff', OR = '#f7b538', blanc = (a) => `rgba(245,247,248,${a})`, R = Math.PI / 180;
@@ -35,9 +36,9 @@ class Arcs {
 
 const tuile = (t, v) => `<div><span>${t}</span><b>${v}</b></div>`;
 function tendance(b) {
-  const r = b.recomp, un = (v, x) => `${signe(v)}<small>${x}</small>`, mu = r.force ? un(r.force.v * 100, '%') : null, ta = r.taille != null ? un(deL(r.taille), uL()) : null, po = !sansCal() && r.poids != null ? un(deKg(r.poids, uP()), uP()) : null;
-  if (!mu && !ta && !po) return `<p>Ta tendance apparaît après quelques semaines de séances${sansCal() ? '' : ' et de pesées'}.</p>`;
-  return tuile('Force, 28 jours', mu || 'à venir') + (ta ? tuile('Tour de taille, 28 jours', ta) : sansCal() ? '' : tuile('Poids, 28 jours', po || 'à venir'));
+  const r = b.recomp, un = (v, x) => `${signe(v)}<small>${x}</small>`, mu = r.force ? un(r.force.v * 100, '%') : null, ta = r.taille != null ? un(deL(r.taille), uL()) : null, tp = sansCal() ? null : tendancePoids().at(-1), po = sansCal() ? '' : `<button class="t-poids" data-a="peser"><span>Poids</span><b>${tp ? `${nb(deKg(tp.v, uP()), 1)}<small>${uP()}</small>` : '<em>Me peser</em>'}</b></button>`;
+  if (!mu && !ta && !tp) return `${po}`.replace('t-poids', 't-poids seul') + `<p>Ta tendance apparaît après quelques semaines de séances${sansCal() ? '' : ' et de pesées'}.</p>`;
+  return tuile('Force, 28 jours', mu || '—') + (ta ? tuile('Tour de taille', ta) : '') + po;
 }
 /* Le panneau du bas : un conseil de l'entraîneur s'il y en a un, sinon la prochaine chose à faire. Toujours un seul, avec son « pourquoi ». */
 const NOTER = { dej: 'le déjeuner', din: 'le dîner', sou: 'le souper', col: 'une collation' };
@@ -54,7 +55,7 @@ function suite(b) {
   if (sc) { const q = habitudes(j.e); if (q.repas < 3) return { t: q.proteines < q.repas ? 'Ajoute une source de protéines' : 'Prochain repas', s: 'Une source de protéines, et un légume, un fruit ou un grain entier.', b: manger() + bouton('Idées de repas', 'idees', { v: 'b2' }), pq: { pourquoi: 'Trois repas réguliers avec des protéines donnent à ton corps de quoi se réparer. Aucun chiffre à surveiller.', regles: ['repartition_proteines', 'mode_sans_calories'] } }; }
   else {
     if (!j.e.length) return { t: h < 11 ? 'Commence par ton déjeuner' : 'Aucun repas noté aujourd’hui', s: `Cible du jour : ${nb(c.kcal)} kcal et ${nb(c.prot)} g de protéines.`, b: manger() + bouton('Idées de repas', 'idees', { v: 'b2' }), pq: { pourquoi: 'Noter le premier repas fixe la cible de ta journée. Elle ne bougera plus, même si ta séance change.', regles: ['proteines'] } };
-    const reste = Math.round(c.prot - j.tot[1]); if (reste > 5) { const f = frequents(null, 40).map((x) => ({ ...x, pr: macros(x.p, x.g)[1] })).filter((x) => x.pr >= 12 && x.pr <= reste + 15).sort((x, y) => y.pr - x.pr)[0]; return { t: `Il te reste ${nb(reste)} g de protéines`, s: f ? `${e(f.n)}, ${nb(f.g)} g : ${nb(f.pr)} g de protéines.` : 'Viande, poisson, œufs ou yogourt grec : une portion aide déjà.', b: (f ? bouton(`Ajouter ${nb(f.g)} g`, `rapide:${f.id}|${f.g}`) : manger()) + bouton('Idées de repas', 'idees', { v: 'b2' }), pq: { pourquoi: 'Les protéines sont la même quantité chaque jour, gym ou repos : le muscle se bâtit aussi entre les séances.', faits: [`Zone utile : ${nb(c.zone?.[0])} à ${nb(c.zone?.[1])} g par jour`], regles: ['proteines', 'repartition_proteines'] } }; }
+    const reste = Math.round(c.prot - j.tot[1]); if (reste > 5) { const f = frequents(null, 40).filter((x) => !x.tot).map((x) => ({ ...x, pr: macros(x.p, x.g)[1] })).filter((x) => x.pr >= 12 && x.pr <= reste + 15).sort((x, y) => y.pr - x.pr)[0]; return { t: `Il te reste ${nb(reste)} g de protéines`, s: f ? `${e(f.n)}, ${nb(f.g)} g : ${nb(f.pr)} g de protéines.` : 'Viande, poisson, œufs ou yogourt grec : une portion aide déjà.', b: (f ? bouton(`Ajouter ${nb(f.g)} g`, `rapide:${f.id}|${f.g}`) : manger()) + bouton('Idées de repas', 'idees', { v: 'b2' }), pq: { pourquoi: 'Les protéines sont la même quantité chaque jour, gym ou repos : le muscle se bâtit aussi entre les séances.', faits: [`Zone utile : ${nb(c.zone?.[0])} à ${nb(c.zone?.[1])} g par jour`], regles: ['proteines', 'repartition_proteines'] } }; }
     if (!S.mesures.some((m) => m.poids && ecart(m.d, auj) < 2)) return { t: 'Une pesée garde ton plan précis', s: 'Le matin, avant de manger, quatre fois par semaine.', b: bouton('Me peser', 'peser') + manger('b2', 1), pq: { pourquoi: 'Avec 4 pesées par semaine et tes repas notés, l’app trouve ta vraie dépense et corrige ta cible. Une seule pesée ne veut rien dire.', regles: ['tendance_poids', 'ajustement_adaptatif'] } };
   }
   return { t: c.type === 'repos' ? 'Repos : c’est prévu' : 'Tout est fait pour aujourd’hui', s: c.type === 'repos' ? 'Ton muscle se bâtit maintenant. Ta série continue.' : 'Le repos compte aussi. À demain.', b: manger('b2'), pq: { pourquoi: 'Le repos fait partie du plan : il compte dans ta série et rapporte des points. En faire plus n’allume pas le corps plus vite.', regles: ['plafond_jours', 'volume_cible'] } };
@@ -101,8 +102,8 @@ export function maj(el, premier) {
   $('.sem', el).innerHTML = J7.map((k) => { const prevue = k.seance?.fait && codes.has(k.seance.c), joue = k.type === 'sport' && S.seances.some((s) => s.d === k.d && s.type === 'sport'), plus1 = k.fait && !prevue && !joue; return `<li class="${prevue || joue ? 'fait' : plus1 ? 'extra' : ''} t-${k.type} ${k.d === b.auj ? 'auj' : ''}"><button data-a="journee:${k.d}" aria-label="${dire(k.d, 'long')} : ${k.fait ? 'fait' : TYPE[k.type].toLowerCase()}"><i></i>${dire(k.d, 'jour')[0].toUpperCase()}</button></li>`; }).join('') + `<li class="tot" aria-label="${faits} séances sur ${et.length}"><b>${faits}<small> / ${et.length}</small></b><span>séances</span></li>`;
   $('.tendance', el).innerHTML = tendance(b);
   const s = suite(b); retenir(s.pq || null); const P = $('.ensuite', el), t0 = $('h2', P)?.innerHTML; if (t0) P.style.minHeight = `${P.offsetHeight}px`; P.removeAttribute('aria-busy'); P.innerHTML = `<div class="e-t"><h2>${s.t}</h2>${s.pq ? '<button class="pq" data-a="pourquoi">Pourquoi</button>' : ''}</div><p>${s.s}</p><div class="${(s.b.match(/<button/g) || []).length > 1 ? 'duo' : ''}">${s.b}</div>`; if (t0 && t0 !== $('h2', P).innerHTML) for (const x of P.children) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-  $('.rappel', el).innerHTML = sauvegardeDue() ? `<button data-a="exporter">${ic('info', 20)}<span>Ta dernière sauvegarde date d’une semaine ou plus.</span><b>Sauvegarder</b></button>` : '';
-  animer(el); libVue(); el.classList.remove('serre'); if (el.offsetHeight > innerHeight - el.parentNode.getBoundingClientRect().top - scrollY + 8) el.classList.add('serre'); // grande police ou petit écran : l'action du jour reste visible
+  const tard = (S.reglages.vus?.pesee || '') > b.auj, ph = sc ? 0 : aCompleter().filter((x) => x.d >= plus(b.auj, -7)); $('.rappel', el).innerHTML = S.reglages.rappelPesee !== false && !tard && new Date().getHours() < 12 && peseeDue() ? `<div class="rap-p"><button data-a="peser">${ic('progres', 20)}<span>Ta pesée du matin</span><b>Me peser</b></button><button class="ib" data-a="pesee-tard" aria-label="Pas aujourd’hui">${ic('x', 18)}</button></div>` : ph.length ? `<button data-a="completer:${e(ph.at(-1).id)}">${ic('photo', 20)}<span>${ph.length > 1 ? `${ph.length} repas en photo attendent` : 'Un repas en photo attend'} ses chiffres.</span><b>Compléter</b></button>`.replace(ph.length > 1 ? ' ses ' : '\0', ' leurs ') : sauvegardeDue() ? `<button data-a="exporter">${ic('info', 20)}<span>Ta dernière sauvegarde date d’une semaine ou plus.</span><b>Sauvegarder</b></button>` : '';
+  animer(el); libVue(); el.classList.remove('serre'); if (el.offsetHeight > innerHeight - el.parentNode.getBoundingClientRect().top - scrollY + (document.querySelector('.avis.en-haut')?.offsetHeight || 0) + 8) el.classList.add('serre'); // grande police ou petit écran : l'action du jour reste visible
 }
 const visesDe = (a) => { const x = D.exo[a.plan[a.i]?.x]; return x ? x.muscles_principaux.filter((m) => D.muscle[m]) : []; };
 

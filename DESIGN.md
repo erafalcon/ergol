@@ -14,6 +14,7 @@ Tout est dans `css/jetons.css` : couleurs, 8 espaces (multiples de 4), 7 tailles
 | Feu `#ff6a2b` | Effort : muscle visé, jour d'entraînement, volume |
 | Or `#f7b538` | Record, niveau, médaille, corps complet |
 | Erreur `#ff7a70` | Erreur et suppression, toujours avec du texte |
+| Menthe `#74cfa8`, lavande `#c6a2e4`, gris `#9aa7af` | Glucides, lipides, fibres : seulement dans les graphiques de macros, toujours avec le nom écrit |
 
 À 100 %, tout le corps s'illumine, en bleu comme en or : muscles, tibias et cou à pleine force; tête, mains, pieds et bassin plus discrets (`EC`, 0,42). L'or est un métal, pas une lumière : reflets nets, jointures sombres, visage en bronze foncé. C'est ce qui l'éloigne de la peau. Il ne se fond jamais avec le bleu : un front monte des pieds à la tête, et redescend le lundi.
 
@@ -29,6 +30,16 @@ Contraste sur noir : gris1 au-dessus de 9:1, gris2 au-dessus de 6:1.
 - Chronologie de séance : un point par série. Seuls l'exercice en cours et le suivant portent leur nom.
 - Énergie et protéines dans Progrès : une barre par jour sur 4 semaines, une par semaine au-delà. La bande grise va de 95 à 105 % de la cible.
 - Ruban de record : un trait par unité de poids, ou cinq si l'écart est grand. L'or est le poids gagné.
+
+- Colonnes de macros : une graduation vaut un dixième de la cible, la colonne pleine 125 %. Plein : noté. Hachuré : en train d'être entré. La ligne blanche est la cible, à la même hauteur pour les cinq.
+- Macros dans le temps : plein, journée complète; contour en tirets, journée incomplète, hors de la moyenne. À 12 semaines, une barre par semaine.
+- Courbe de poids : ligne nette, tendance des 7 derniers jours; petits points, pesées; tireté, objectif. Un ancien objectif reste en tireté pâle pour le passé.
+
+## Graphiques en direct : `js/vues.js`
+`new Macros(hote, { petit, id })`, puis `maj({ tot, plus, cible })` à chaque chiffre et `fondre()` à l'enregistrement. Rien n'est reconstruit : seuls des textes et des transformations changent. Chaque mise à jour envoie l'événement `macros` depuis `.mv`, avec ces trois tableaux dans `detail`; `col[i]` donne les éléments d'une colonne. `id` garde la dernière hauteur quand l'écran est redessiné. `new CourbePoids(hote, lire)` puis `donner(o)`; `neuf: true` joue la chute du point et l'allongement de la ligne (1,15 s).
+
+## Repas venus d'ailleurs
+`js/lecture.js` lit texte, CSV et JSON. Un nombre n'est pris que s'il est rattaché à un nutriment nommé; le reste demeure vide. Rien ne s'enregistre avant l'écran « Vérifie avant d'ajouter ». Champs d'une entrée : `tot` portion entière, `kc` énergie calculée, `est` estimation, `ph` photo, `ac` à compléter. Les styles sont dans `css/suivi.css`.
 
 ## Composants et états
 - `.b` action principale, `.b2` secondaire, `.lien` tertiaire. États : pressé (réduction à 97 % et onde depuis le doigt), focus (cadre intérieur), désactivé (gris, sans biseau clair), chargement (barre qui balaie).

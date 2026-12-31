@@ -14,7 +14,7 @@ export const D = {}; // données livrées avec l'app : exercices, programmes, r�
 let db, bilanMemo = null;
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-const REGLAGES = { poids: 'lb', longueur: 'po', son: true, vibration: true, mouvement: 'auto', sansCalories: false, evites: [], vege: false, vus: {}, sauvegardeLe: null, demarrageLe: null, tuto: false };
+const REGLAGES = { poids: 'lb', longueur: 'po', son: true, vibration: true, mouvement: 'auto', sansCalories: false, evites: [], vege: false, rappelPesee: true, photosSauve: false, vus: {}, sauvegardeLe: null, demarrageLe: null, tuto: false };
 const lireJson = async (f) => { const r = await fetch(`data/${f}.json`); if (!r.ok) throw new Error(f); return r.json(); };
 
 export async function chargerDonnees() {
@@ -41,12 +41,12 @@ export async function ouvrirEtat() {
   await lireTout(); S.pret = true;
   if (S.profil && !(S.profil.v >= 2)) { const p1 = S.profil; S.profil = migrerProfil(p1); await assurer(); const b = creditNiveau(S, p1, bilan().pts); if (b) S.profil.credit = b; await ecrireProfil(S.profil); }
   if (S.profil && !(S.profil.v >= 3)) { const { P, corriges } = migrerV3(S.profil, S.seances); if (corriges.length) await mettre('seances', corriges); await ecrireProfil(P); }
-  if (S.profil) await assurer(); if (S.copie && ecart(S.copie.le, cle()) > 14) { await graver(() => db.ecrire('avant', null)); S.copie = null; }
+  await menagePhotos(); if (S.profil) await assurer(); if (S.copie && ecart(S.copie.le, cle()) > 14) { await graver(() => db.ecrire('avant', null)); S.copie = null; }
 }
 async function lireTout() {
   const N = {}; for (const l of LOTS) N[l] = await db.tout(l); N.entrees.sort((a, b) => a.t - b.t); N.seances.sort((a, b) => a.t0 - b.t0); N.mesures.sort((a, b) => a.t - b.t);
   N.profil = (await db.lire('profil')) || null; N.reglages = { ...REGLAGES, ...(await db.lire('reglages')) }; N.actif = (await db.lire('actif')) || null; const av = await db.lire('avant'); N.copie = av ? { le: av.le } : null;
-  Object.assign(S, N); change();
+  N.photos = await db.tout('photos'); N.brouillon = (await db.lire('brouillon')) || null; Object.assign(S, N); change();
 }
 export const persister = async () => { try { return (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.()) || false; } catch { return false; } };
 
@@ -61,11 +61,17 @@ export const perime = () => localStorage.getItem(MARQUE) !== vue;
 export const relire = () => tour(async () => { vue = localStorage.getItem(MARQUE); await lireTout(); });
 export const ecrireProfil = (p) => graver(() => db.ecrire('profil', p), () => { S.profil = p; change(); });
 export const ecrireReglages = (r) => graver(() => db.ecrire('reglages', { ...S.reglages, ...r }), () => { Object.assign(S.reglages, r); if ('sansCalories' in r || 'vus' in r || 'poids' in r) change(); });
+// Photo prise et pas encore classée. Elle survit à la fermeture de l'app pendant qu'on est dans une autre.
+export const ecrireBrouillon = (b) => graver(() => db.ecrire('brouillon', b), () => { S.brouillon = b; });
 export const ecrireActif = (a) => graver(() => db.ecrire('actif', a), () => { S.actif = a; });
 export function mettre(lot, x) { const l = [].concat(x); return graver(() => db.mettre(lot, l), () => { for (const o of l) { const i = S[lot].findIndex((q) => q.id === o.id); if (i < 0) S[lot].push(o); else S[lot][i] = o; } if (lot === 'entrees' || lot === 'mesures') S[lot].sort((a, b) => a.t - b.t); if (lot === 'seances') S[lot].sort((a, b) => a.t0 - b.t0); change(); }); }
 export function oter(lot, id) { const s = new Set([].concat(id)); return graver(() => db.oter(lot, [...s]), () => { S[lot] = S[lot].filter((o) => !s.has(o.id)); change(); }); }
+// Écrit et retire dans plusieurs lots, tout ou rien.
+export function ensemble(plus, moins = {}) { return graver(() => db.ensemble(plus, moins), () => { for (const l in moins) { const s = new Set(moins[l]); S[l] = S[l].filter((o) => !s.has(o.id)); } for (const l in plus) { for (const o of plus[l]) { const i = S[l].findIndex((q) => q.id === o.id); i < 0 ? S[l].push(o) : (S[l][i] = o); } } S.entrees.sort((a, b) => a.t - b.t); change(); }); }
+// Une photo que plus aucun repas ne montre part après un jour, sauf si une copie d'avant restauration peut encore la réclamer.
+async function menagePhotos() { if (!S.photos.length || S.copie || S.demo !== (localStorage.getItem('ergol.mode') === 'demo')) return; const vues = new Set(S.entrees.map((e) => e.ph)), l = S.photos.filter((p) => !vues.has(p.id) && p.id !== S.brouillon?.ph && Date.now() - p.t > 864e5).map((p) => p.id); if (l.length) await oter('photos', l).catch(() => {}); }
 // Restaurer : essai à blanc, copie des données actuelles, puis remplacement. Copie et remplacement passent ensemble, ou pas du tout.
-export async function remplacerTout(o) { await graver(() => db.remplacer(Object.fromEntries(LOTS.map((l) => [l, o[l]])), { profil: o.profil, reglages: { ...S.reglages, ...o.reglages }, actif: null, avant: { le: cle(), ...exporter(S) } })); await ouvrirEtat(); }
+export async function remplacerTout(o, photos) { await graver(() => db.remplacer(Object.fromEntries(LOTS.map((l) => [l, o[l]])), { profil: o.profil, reglages: { ...S.reglages, ...o.reglages }, actif: null, avant: { le: cle(), ...exporter(S) } }, photos)); await ouvrirEtat(); }
 export const copieAvant = () => db.lire('avant');
 export async function brut() { const o = { app: 'ergol', date: new Date().toISOString() }; for (const l of LOTS) o[l] = await db.tout(l); return { ...o, schema: 2, profil: await db.lire('profil'), reglages: await db.lire('reglages') }; }
 // Fait vivre l'app avec les données du fichier, en mémoire seulement. Rend faux si un écran ne pourrait pas s'afficher.
@@ -133,7 +139,9 @@ export function mesCibles() {
   if (!c.sans && !m?.fib) f.fib = fibresDe(cle()); return (cibMemo = f);
 }
 const totaux = () => { const T = {}; for (const e of S.entrees) { const t = (T[e.d] ||= [0, 0, 0, 0, 0]); C.macros(e.p, e.g).forEach((v, i) => { t[i] += v; }); } return T; };
-export const complets = () => new Set(S.jours.filter((j) => j.complet).map((j) => j.id));
+// Une photo sans chiffres rend la journée incomplète, même cochée : elle ne sert ni à la cible, ni aux points de journée.
+export const aCompleter = (d) => S.entrees.filter((e) => e.ac && (!d || e.d === d));
+export const complets = () => { const x = new Set(aCompleter().map((e) => e.d)); return new Set(S.jours.filter((j) => j.complet && !x.has(j.id)).map((j) => j.id)); };
 let totMemo = null; const tot = () => (totMemo ||= totaux());
 const fibresDe = (d) => N.cibleFibres(N.cibles(profilCalc(), kgCalc(), RN()).fibBut, tot(), complets(), d, RN());
 export const sansCal = () => !!S.reglages.sansCalories || !!mesCibles().sans;
@@ -144,6 +152,10 @@ export function bilan() {
   return (bilanMemo = { auj, cib, J, pts, niv: M.niveau(pts), serie: M.serie(J, auj), semaines: sem, defi: M.defi(J, W, auj, sansCal()), med: M.medailles(S, J, { auj, semaines: S.semaines, exo: D.exo, complets: complets19 }), recomp: tendance(), jour: J[auj]?.tot ? J[auj] : { e: [], s: [], m: 0, tot: [0, 0, 0, 0, 0], repas: 0, pts: 0 } });
 }
 const tendance = () => { const auj = cle(); return { taille: C.variation(C.points(S.mesures, 'taille'), auj), poids: C.variation(C.moyenneMobile(C.points(S.mesures, 'poids')), auj), force: E.tendanceForce(S.seances, D.exo, auj) }; };
+
+// Total d'une journée, avec un repas en plus et un autre en moins : sert aux graphiques en direct.
+export const totalJour = (d, sauf) => C.somme(S.entrees.filter((e) => e.d === d && e.id !== sauf));
+export const tendancePoids = () => C.moyenneMobile(C.points(S.mesures, 'poids'));
 
 /* ---------- L'entraîneur ---------- */
 export function avisCoach(nomArt) {

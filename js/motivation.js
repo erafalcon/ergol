@@ -16,7 +16,7 @@ export function parJour(S, x) {
   for (const s of S.seances) { const j = g(s.d); j.s.push(s); for (const f of s.exos || []) if (f.s.some((q) => q.pr)) j.rec++; } for (const j of x.jours || []) if (j.malade || j.complet || j.forme) g(j.id);
   const dates = Object.keys(J).sort(), vus = {}; let derM = null, derE = null;
   for (const d of dates) {
-    const j = J[d], w = lundi(d), v = (vus[w] ||= { ess: 0, sport: 0, repos: 0, notes: 0 }), P = W.get(w), n = N.get(d) || {}; j.malade = !!n.malade; j.complet = !!n.complet; let q = 0;
+    const j = J[d], w = lundi(d), v = (vus[w] ||= { ess: 0, sport: 0, repos: 0, notes: 0 }), P = W.get(w), n = N.get(d) || {}; j.malade = !!n.malade; j.complet = !!n.complet && !j.e.some((e) => e.ac); let q = 0;
     // S'arrêter pour une douleur ou un malaise compte, même avant la première série.
     const M = j.s.filter((s) => s.type === 'muscu' && (nbSeries(s) || s.arret)); j.tot = somme(j.e);
     if (M.length) { if (!j.malade) { const s = M.find((y) => codeDe(y) !== 'F') || M[0], prevu = essentielles(P) ?? 5; if (codeDe(s) === 'F') q += POINTS.bonus; else if (v.ess < prevu) { q += POINTS.seance; v.ess++; j.ess = true; } if (M.some((y) => y.exos.some((f) => f.rir != null))) q += POINTS.reserve; if (derM && ecart(derM, d) >= 14) q += POINTS.retour; } derM = d; }

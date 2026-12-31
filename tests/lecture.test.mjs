@@ -1,0 +1,49 @@
+// Textes réalistes venus d'autres apps, de sites et d'assistants, dont plusieurs pièges. Un champ absent doit rester null.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { lire, nombre, ecartEnergie, calculee, DEMANDE, MAX } from '../js/lecture.js';
+const _ = null, voir = (t, o) => lire(t, o).lignes.map((x) => [x.n, x.g, ...x.v]);
+const CAS = {
+  'format fixe demandé à l’assistant': ['Poulet grillé; 150; 248; 46,5; 0; 5,4; 0\nRiz blanc cuit; 180; 234; 4,9; 50,8; 0,5; 0,7', [['Poulet grillé', 150, 248, 46.5, 0, 5.4, 0], ['Riz blanc cuit', 180, 234, 4.9, 50.8, 0.5, 0.7]]],
+  'format fixe avec politesse, en-tête et inconnu': ['Voici mon estimation :\n\nnom; grammes; kcal; protéines; glucides; lipides; fibres\nSaumon; 140; 290; 31; 0; 18; ?\nBrocoli; 90; 31; 2,5; 6; 0,3; 2,4\n\nCe sont des estimations.', [['Saumon', 140, 290, 31, 0, 18, _], ['Brocoli', 90, 31, 2.5, 6, 0.3, 2.4]]],
+  'format fixe avec unités et puces': ['- Œufs brouillés; 120 g; 180 kcal; 12 g; 2 g; 13 g; 0 g', [['Œufs brouillés', 120, 180, 12, 2, 13, 0]]],
+  'format fixe sans grammes : l’énergie tranche': ['Chili; 420; 32; 38; 15; 9', [['Chili', _, 420, 32, 38, 15, 9]]],
+  'format fixe avec total': ['Pâtes; 250; 390; 14; 78; 2; 4\nSauce; 120; 90; 3; 12; 3; 3\nTotal; 370; 480; 17; 90; 5; 7', [['Pâtes', 250, 390, 14, 78, 2, 4], ['Sauce', 120, 90, 3, 12, 3, 3]]],
+  'phrase française, nombre avant': ['Bol de poulet teriyaki : 650 kcal, 42 g de protéines, 78 g de glucides, 18 g de lipides, 6 g de fibres', [['Bol de poulet teriyaki', _, 650, 42, 78, 18, 6]]],
+  'phrase anglaise, nombre avant': ['Turkey sandwich - 430 calories, 28g protein, 45g carbs, 14g fat', [['Turkey sandwich', _, 430, 28, 45, 14, _]]],
+  'nom avant le nombre, avec deux-points': ['Calories : 520\nProtéines : 38 g\nGlucides : 55 g\nLipides : 16 g\nFibres : 7 g', [['', _, 520, 38, 55, 16, 7]]],
+  'lettres P G L': ['P 32 G 45 L 12', [['', _, _, 32, 45, 12, _]]],
+  'lettres collées, kcal devant': ['Shake 310 kcal P32 C28 F8', [['Shake', _, 310, 32, 28, 8, _]]],
+  'lettres après le nombre': ['Burrito 720 cal 41P/68C/29F', [['Burrito', _, 720, 41, 68, 29, _]]],
+  'piège : G de grammes n’est pas glucides': ['Bœuf haché 113 g 250 kcal P: 22 G: 0 L: 18', [['Bœuf haché', 113, 250, 22, 0, 18, _]]],
+  'milliers avec espace et virgule': ['Pizza complète : 1 850 kcal, 78,5 g protéines, 210 g glucides, 74 g lipides', [['Pizza complète', _, 1850, 78.5, 210, 74, _]]],
+  'milliers à l’anglaise': ['Family meal 1,250 calories 60.5 g protein 130 g carbs 52 g fat', [['Family meal', _, 1250, 60.5, 130, 52, _]]],
+  'kJ et kcal ensemble': ['Barre énergie 1050 kJ (251 kcal), protéines 10 g, glucides 28 g, lipides 11 g', [['Barre', _, 251, 10, 28, 11, _]]],
+  'kJ seulement': ['Energy 1046 kJ\nProtein 12 g\nCarbohydrate 30 g\nFat 9 g', [['', _, 250, 12, 30, 9, _]]],
+  'étiquette canadienne avec sous-lignes et pourcentages': ['Valeur nutritive\nPortion 1 tasse (250 mL)\nCalories 160\nLipides 5 g 8 %\nsaturés 3 g\n+ trans 0,1 g\nGlucides 17 g\nFibres 0 g 0 %\nSucres 12 g 12 %\nProtéines 9 g\nCholestérol 20 mg\nSodium 115 mg 5 %', [['', _, 160, 9, 17, 5, 0]]],
+  'étiquette américaine': ['Nutrition Facts\nCalories 230\nCalories from Fat 72\nTotal Fat 8g 10%\nSaturated Fat 1g 5%\nTrans Fat 0g\nSodium 160mg 7%\nTotal Carbohydrate 37g 13%\nDietary Fiber 4g 14%\nTotal Sugars 12g\nProtein 3g', [['', _, 230, 3, 37, 8, 4]]],
+  'piège : pour 100 g': ['Houmous, pour 100 g : 237 kcal, protéines 7,8 g, glucides 15 g, lipides 17 g, fibres 5,5 g', [['Houmous', 100, 237, 7.8, 15, 17, 5.5]]],
+  'piège : gras dans le nom': ['Fromage faible en gras 30 g : 70 kcal, protéines 8 g, lipides 4 g', [['Fromage faible en gras', 30, 70, 8, _, 4, _]]],
+  'piège : pourcentage dans le nom': ['Yogourt grec 0 % 175 g : 100 kcal, 18 g protéines, 6 g glucides, 0 g lipides', [['Yogourt grec 0 %', 175, 100, 18, 6, 0, _]]],
+  'piège : mangé sur cible': ['Énergie 1 771 / 2 650 kcal\nProtéines 172 / 155 g\nGlucides 191 / 315 g\nLipides 37 / 85 g', [['', _, 1771, 172, 191, 37, _]]],
+  'piège : objectif et restant ignorés': ['Dîner : 610 kcal, 40 g protéines, 60 g glucides, 22 g lipides\nObjectif : 2 400 kcal, 160 g protéines\nRestant : 1 790 kcal, 120 g protéines', [['Dîner', _, 610, 40, 60, 22, _]]],
+  'piège : moins de 1 g reste vide': ['Banane 105 kcal, 27 g glucides, <1 g lipides, 1,3 g protéines, 3 g fibres', [['Banane', _, 105, 1.3, 27, _, 3]]],
+  'piège : glucides nets': ['Pain keto 90 kcal, protéines 6 g, glucides nets 3 g, lipides 5 g', [['Pain keto', _, 90, 6, _, 5, _]]],
+  'fourchette d’assistant': ['Environ 450-500 kcal, 30 g de protéines, 40 g de glucides, 20 g de lipides', [['', _, 475, 30, 40, 20, _]]],
+  'réponse en Markdown par aliment': ['**Poulet (150 g)**\n- Calories : 248\n- Protéines : 46 g\n- Glucides : 0 g\n- Lipides : 5 g\n\n**Riz (180 g)**\n- Calories : 234\n- Protéines : 5 g\n- Glucides : 51 g\n- Lipides : 0,5 g\n\n**Total**\n- Calories : 482\n- Protéines : 51 g\n- Glucides : 51 g\n- Lipides : 5,5 g', [['Poulet', 150, 248, 46, 0, 5, _], ['Riz', 180, 234, 5, 51, 0.5, _]]],
+  'tableau Markdown': ['| Aliment | Quantité | Calories | Protéines | Glucides | Lipides |\n|---|---|---|---|---|---|\n| Tofu | 120 g | 173 | 18,8 g | 3 g | 10,4 g |\n| Quinoa | 150 g | 180 | 6,6 g | 32 g | 2,9 g |\n| **Total** | | 353 | 25,4 g | 35 g | 13,3 g |', [['Tofu', 120, 173, 18.8, 3, 10.4, _], ['Quinoa', 150, 180, 6.6, 32, 2.9, _]]],
+  'CSV anglais avec guillemets': ['Food Name,Amount,Energy (kcal),Protein (g),Carbs (g),Fat (g),Fiber (g),Sodium (mg)\n"Rice, white",158 g,205,4.3,44.5,0.4,0.6,2\nEggs,2 large (100 g),143,12.6,0.7,9.5,0,142', [['Rice, white', 158, 205, 4.3, 44.5, 0.4, 0.6], ['Eggs', 100, 143, 12.6, 0.7, 9.5, 0]]],
+  'CSV français, point-virgule et virgule': ['Aliment;Poids (g);Énergie (kJ);Énergie (kcal);Protéines;Glucides;dont sucres;Lipides;Fibres\nLentilles;200;970;232;18;40;3,6;0,8;15,8', [['Lentilles', 200, 232, 18, 40, 0.8, 15.8]]],
+  'texte de site, étiquette et valeur sur deux lignes': ['Salade césar\nCalories\n470\nProtéines\n12 g\nGlucides\n18 g\nLipides\n40 g', [['Salade césar', _, 470, 12, 18, 40, _]]],
+  'JSON anglais imbriqué avec total': ['{"meal":"Lunch","total":{"calories":520,"protein":35},"items":[{"name":"Wrap","grams":210,"nutrition":{"calories":420,"protein_g":30,"carbs_g":44,"fat_g":13}},{"name":"Apple","calories":100,"protein":0.5,"carbohydrates":26,"fat":0.3,"fiber":4.4}]}', [['Wrap', 210, 420, 30, 44, 13, _], ['Apple', _, 100, 0.5, 26, 0.3, 4.4]]],
+  'JSON français avec unités en texte': ['Voici :\n```json\n[{"aliment":"Soupe","grammes":300,"energie_kcal":"180","proteines":"9 g","glucides":"25 g","lipides":"4,5 g","fibres":null}]\n```', [['Soupe', 300, 180, 9, 25, 4.5, _]]],
+  'aucun nutriment : rien n’est inventé': ['Rendez-vous le 12 à 14 h 30, apporte 2 pommes et 500 g de farine', []],
+  'piège : trois nombres sans nom': ['40/30/12', []],
+};
+for (const [n, [t, att]] of Object.entries(CAS)) test(`lecture : ${n}`, () => assert.deepEqual(voir(t), att));
+test('CSV de plusieurs jours : la journée choisie, sinon la dernière, et c’est dit', () => { const t = 'Date,Meal,Calories,Fat (g),Carbohydrates (g),Fiber,Protein (g)\n2026-01-03,Breakfast,400,10,50,5,25\n2026-01-04,Breakfast,380,9,52,6,22\n2026-01-04,Lunch,610,20,66,8,41'; assert.deepEqual(voir(t, { jour: '2026-01-03' }), [['Breakfast', null, 400, 25, 50, 10, 5]]); const r = lire(t, { jour: '2026-02-01' }); assert.equal(r.lignes.length, 2); assert.match(r.avis.join(), /2 jours/); });
+test('le texte de demande collé par erreur est reconnu', () => { const r = lire(DEMANDE); assert.equal(r.lignes.length, 0); assert.match(r.avis[0], /pas la réponse/); });
+test('une sauvegarde Ergol n’est pas lue comme un repas', () => assert.match(lire('{"app":"ergol","entrees":[]}').avis[0], /Réglages/));
+test('valeurs impossibles laissées vides, et c’est dit', () => { const r = lire('Truc; 100; 99999999; 5000; 10; 2; 1'); assert.deepEqual(r.lignes[0].v, [null, null, 10, 2, 1]); assert.ok(r.avis.length); });
+for (const [n, t] of Object.entries({ long: 'a'.repeat(3e6), nombres: '1 '.repeat(5e5), mots: 'protéines '.repeat(5e4), pv: ';'.repeat(1e5), accolades: '{'.repeat(1e5), crochets: '[1,'.repeat(1e4), guillemets: '"'.repeat(1e5), geant: '9'.repeat(1e5) + ' kcal', lignes: 'x y; 1; 2; 3; 4; 5; 6\n'.repeat(5e3), paires: 'Calories 5\nProtéines 3 g\n'.repeat(5e3), pages: 'bonjour à tous\n'.repeat(1e5), html: '\0\u202E<img src=x onerror=alert(1)>; 10; 20; 1; 2; 1; 0' })) test(`entrée hostile : ${n}`, () => { const t0 = performance.now(), r = lire(t); assert.ok(r.lignes.length <= MAX.lignes); for (const l of r.lignes) { assert.ok(l.n.length <= MAX.nom); for (const x of l.v) assert.ok(x === null || (Number.isFinite(x) && x >= 0)); } assert.ok(performance.now() - t0 < 1500, `${Math.round(performance.now() - t0)} ms`); });
+test('nombres : virgule, point et milliers', () => { for (const [s, e, x] of [['4,9', 0, 4.9], ['4.9', 0, 4.9], ['1 250', 1, 1250], ['1,250', 1, 1250], ['1.250', 1, 1250], ['0,125', 1, 0.125], ['1,234.5', 1, 1234.5], ['1.234,5', 1, 1234.5], ['12,500', 0, 12.5]]) assert.equal(nombre(s, !!e), x, s); });
+test('énergie calculée 4/4/9 et écart inhabituel', () => { assert.equal(calculee([null, 30, 40, 10, null]), 370); assert.equal(calculee([null, 30, null, 10, null]), null); assert.equal(ecartEnergie([380, 30, 40, 10, null]), null); assert.equal(ecartEnergie([900, 30, 40, 10, null]), 370); assert.equal(ecartEnergie([null, 30, 40, 10, null]), null); });

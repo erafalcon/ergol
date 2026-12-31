@@ -95,5 +95,26 @@ Série en plus du côté faible et médaille « Des deux côtés » (il faudrait
 | « Record » se compte par exercice, pas par série | Trois séries de suite qui montent ne font pas trois records | Compter chaque série |
 | Une activité hors plan est un losange gris | Les ronds pleins correspondent au compte « 3 / 4 séances » | Tout remplir |
 
+## Macros, photos et poids
+
+| Choix | Raison | Autre option |
+|---|---|---|
+| L'app ne reconnaît aucun plat, et le dit | Aucun serveur, aucune clé, 0 $ par mois | Un service payant de reconnaissance d'images |
+| La photo part seulement par le menu de partage du téléphone, après un texte clair | La personne choisit l'app et voit ce qui sort | Envoi automatique |
+| Le texte de demande est toujours copié en plus d'être partagé | Beaucoup d'apps ne gardent que la photo, et le navigateur ne dit pas lesquelles | Partager le texte seulement |
+| Énergie calculée (4, 4 et 9) seulement si les trois macros sont là | Avec une macro absente, le chiffre serait faux | Calculer quand même |
+| « < 1 g » et « glucides nets » restent vides | Les lire comme un vrai chiffre serait inventer | Mettre 0, ou ajouter les fibres |
+| Fourchette (450 à 500) : milieu, et c'est dit | Une valeur est nécessaire, la personne la vérifie | Laisser vide |
+| Photo sans chiffres : la journée ne compte pas comme complète | Elle ferait croire à une journée où l'on a peu mangé | |
+| Photos réduites à 1024 px; captures d'écran à 768 px de large | Une capture très haute deviendrait illisible à 1024 px | |
+| Sauvegarde sans photos par défaut. Restaurer sans photos garde celles du téléphone | Fichier léger, rien de perdu | |
+| Photo prise puis app fermée : reprise pendant 6 heures, ensuite « à compléter » | Rien n'est perdu, et rien n'encombre l'ouverture | |
+| Macros sur 12 semaines : une barre par semaine | 84 barres dans la largeur d'un téléphone ne se lisent pas | Une barre par jour |
+| Moyennes de macros sur les journées complètes seulement | Une journée à moitié notée tire la moyenne vers le bas | |
+| On compare la tendance de 7 jours à la ligne objectif | Une pesée seule bouge avec l'eau et le sel | La pesée du jour |
+| Rythme du poids visé : celui du déficit réel, au plus 0,7 % du poids par semaine; la moitié pour une prise | Règle de nutrition existante. La moitié pour la prise est un choix prudent, sans source dans l'app | |
+| Le poids visé ne change pas la cible de calories | La ligne montre, la cible se règle ailleurs | Lier les deux |
+| Rappel de pesée dans l'app seulement | Une vraie notification demande un serveur | |
+
 ## Confidentialité
-Aucune donnée réelle dans le code, les tests ou la démo. Seul appel externe possible : Open Food Facts, avec le numéro du code-barres. L'adresse IP du téléphone y est visible, comme pour tout site.
+Aucune donnée réelle dans le code, les tests ou la démo. Seul appel externe fait par l'app : Open Food Facts, avec le numéro du code-barres. L'adresse IP du téléphone y est visible, comme pour tout site. Une photo de repas sort du téléphone seulement si la personne la partage elle-même vers une autre app; les règles de cette app s'appliquent alors.
