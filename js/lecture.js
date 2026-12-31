@@ -6,7 +6,7 @@ const K = 0, P = 1, G = 2, L = 3, F = 4, VIDE = () => [null, null, null, null, n
 // Sans accents, en minuscules, même longueur : les positions restent celles du texte d'origine.
 const plat = (s) => [...s].map((c) => { const x = c.normalize('NFD')[0].toLowerCase(); return x.length === c.length ? x : c; }).join('');
 const propre = (s) => s.replace(/^\uFEFF/, '').replace(/[\u200B-\u200F\u2060\u202A-\u202E]/g, '').replace(/[\u00A0\u202F\u2007\u2009]/g, ' ').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/\r\n?/g, '\n');
-const nomPropre = (s) => s.replace(/[*_`#>]+/g, ' ').replace(/^\s*(?:[-•·–—+]\s+|\d{1,2}[.)]\s+)/, '').replace(/^[\s:;,.|•·–—-]+|[\s:;,|•·–—(=~≈-]+$/g, '').replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX.nom);
+const nomPropre = (s) => s.replace(/[*_`#>]+/g, ' ').replace(/^[^\p{L}\p{N}(\[-]+/u, '').replace(/^(?:voici|here(?:['’]s| is| are))(?=\s).{0,60}?\s(?:pour|for)\s+(?:(?:ta|ton|tes|votre|vos|la|les?|une?|your|the|an?)\s+)?/i, '').replace(/^\s*(?:[-•·–—+]\s+|\d{1,2}[.)]\s+)/, '').replace(/^[\s:;,.|•·–—-]+|[\s:;,|•·–—(=~≈-]+$/g, '').replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX.nom);
 
 /* ---------- Nombres : virgule ou point, milliers avec espace, virgule ou point ---------- */
 export function nombre(s, energie = false) {
@@ -48,8 +48,8 @@ function lireBloc(txt, avis) {
   // 2. Énergie écrite avec son unité : « 450 kcal ». Le kJ sert seulement si aucune kcal n'est donnée.
   const deGras = (s) => /^\s*(from|provenant|des?|du)\s+(fat|lipides|gras)/.test(t.slice(s.b));
   const kc = N.filter((s) => s.u === 'kcal' && !s.hors && !deGras(s)), kj = N.filter((s) => s.u === 'kj'); for (const s of kc) { poser(K, val(s, K), s.a, s.b); vu(s.a); } if (kj.length) { if (!kc.length) { const x = val(kj[0], K); if (x != null) { v[K] = Math.round(x / 4.184); avis.add('L’énergie en kJ a été convertie en kcal.'); } } for (const s of kj) { pris.push([s.a, s.b]); vu(s.a); } } for (const s of N) if (s.u === 'kcal' && deGras(s)) pris.push([s.a, s.b]);
-  // 3. Mots : chaque nutriment prend le nombre voisin, du côté où cette ligne les écrit.
-  const M = []; RE_MOT.lastIndex = 0; while ((m = RE_MOT.exec(t))) { const w = m; if (N.some((s) => (s.u === 'kcal' || s.u === 'kj') && w.index >= s.a && w.index < s.b)) continue; if (m[1] && /^(?:sans|faible|pauvre|riches?|enrichie?s?|sources?|reduit|moins|low|reduced|no|zero|high|non|full)\b/.test(m[1])) continue; const i = m[1] ? -1 : IDX[m.slice(2).findIndex(Boolean)]; if (i === -1 && /nets?/.test(m[1]) && /gluc|carb/.test(m[1])) avis.add('Des glucides « nets » ont été ignorés : ils ne comptent pas les fibres.'); M.push({ i, a: m.index, b: m.index + m[0].length }); }
+  // 3. Mots : chaque nutriment prend le nombre voisin, du côté où cette ligne les écrit. « Yogourt 2 % de matières grasses » : ce nutriment est dans le nom.
+  const M = []; RE_MOT.lastIndex = 0; while ((m = RE_MOT.exec(t))) { const w = m; if (N.some((s) => (s.u === 'kcal' || s.u === 'kj') && w.index >= s.a && w.index < s.b)) continue; const pc = t.slice(Math.max(0, w.index - 24), w.index); if (/\d[ \t]*%[ \t]*(?:de |d'|d’|of |milk )?$/.test(pc) && !/\d\s*g\s+[\d.,]+[ \t]*%[ \t]*$/.test(pc)) continue; if (m[1] && /^(?:sans|faible|pauvre|riches?|enrichie?s?|sources?|reduit|moins|low|reduced|no|zero|high|non|full)\b/.test(m[1])) continue; const i = m[1] ? -1 : IDX[m.slice(2).findIndex(Boolean)]; if (i === -1 && /nets?/.test(m[1]) && /gluc|carb/.test(m[1])) avis.add('Des glucides « nets » ont été ignorés : ils ne comptent pas les fibres.'); M.push({ i, a: m.index, b: m.index + m[0].length }); }
   // Un nutriment peut faire partie du nom : « Barre de protéines 60 g : 200 kcal, protéines 20 g ». Le nombre qui suit est alors le poids de l'aliment.
   // Il est au nom s'il vient après un mot, avant l'énergie, et que le même nutriment revient plus loin, ou que rien d'autre qu'un poids ne le sépare de l'énergie.
   const eK = kc[0]?.a ?? kj[0]?.a ?? Infinity, LET = { [P]: /(?<![a-z0-9])p\s*[:=]?\s*\d|\d\s*g?\s?p(?![a-z])/, [G]: /(?<![a-z0-9])[gc]\s*[:=]\s*\d/, [L]: /(?<![a-z0-9])[lf]\s*[:=]\s*\d/, [F]: /(?<![a-z0-9])f\s*[:=]\s*\d/ }, lettre = (i, p) => LET[i].test(t.slice(p)), auNom = (w) => {
@@ -60,7 +60,7 @@ function lireBloc(txt, avis) {
     if (!precede || poids) return false; return eK < Infinity && !M.some((q) => q !== w && q.i >= 0 && q.a > w.b && q.b < eK) && N.filter((s) => s.a > w.b && s.b < eK + 1 && s.u !== 'kcal' && s.u !== 'kj').length === 1;
   };
   for (const w of M.filter(auNom)) M.splice(M.indexOf(w), 1);
-  const bon = (s) => s && !s.hors && s.u !== '%' && !/^(kcal|kj|ml|oz|lbs?|mcg|µg|ug)$/.test(s.u) && libre(s.a, s.b), colle = (a, b) => b - a < 24 && /^[\s:=()\[\]~≈.,|*-]*(?:de |d'|d’|of |en |environ |about |approx\.? )?[\s~≈(]*$/.test(t.slice(a, b));
+  const bon = (s) => s && !s.hors && s.u !== '%' && !/^(kcal|kj|ml|oz|lbs?|mcg|µg|ug)$/.test(s.u) && libre(s.a, s.b), colle = (a, b) => b - a < 24 && /^[\s:=()\[\]~≈.,|*–—-]*(?:de |d'|d’|of |en |environ |about |approx\.? )?[\s~≈(]*$/.test(t.slice(a, b));
   // Un nombre seul sur sa ligne peut servir au mot de la ligne voisine. S'il partage déjà la sienne avec un nutriment, il est à lui.
   const aLui = (s, w) => { const a = t.lastIndexOf('\n', s.a - 1) + 1, z = t.indexOf('\n', s.a), b = z < 0 ? t.length : z; return w.a >= a && w.a < b ? true : !M.some((q) => q.a >= a && q.a < b); };
   const apres = (w) => N.find((s) => s.a >= w.b && bon(s) && aLui(s, w) && colle(w.b, s.a) && !/\n.*\n/.test(t.slice(w.b, s.a))), avant = (w) => { const l = N.filter((s) => s.b <= w.a && w.a - s.b < 12 && bon(s) && aLui(s, w) && /^\s*(?:de |d'|d’|of )?\s*$/.test(t.slice(s.b, w.a))); return l[l.length - 1]; };
@@ -80,21 +80,45 @@ function lireBloc(txt, avis) {
   if (q && q.b <= nom.length) nom = nom.slice(0, q.a) + ' ' + nom.slice(q.b).replace(/^\s*(?:de |d'|d’|of )/i, ''); nom = nom.split('\n').filter((l) => /\p{L}/u.test(l)).pop() || ''; nom = nom.replace(/(?:^|[\s,(])(?:env\.?|environ|about|around|approximativement)\s*$/i, '');
   const w = borner(v, avis); return { n: nomPropre(nom.replace(/\(\s*(?:env\.?|environ|about)?\s*\)/i, '')), g: par100 ? 100 : g > 0 && g <= MAX.g ? g : null, v: w, par100, nb: w.filter((x) => x != null).length };
 }
-const TOTAL = /^(?:grand |sous-)?(?:totaux|total|somme|au total|repas (?:complet|au complet)|ensemble du repas|summary|overall|subtotal)\b/, HORS = /^(?:objectif|cible|but|goal|target|restant|reste|remaining|left|budget|brule|depense|burned|exercice|exercise|besoins)\b/;
-function sansTotal(l, avis) { const r = l.filter((x) => !HORS.test(plat(x.n))), t = r.filter((x) => TOTAL.test(plat(x.n))), a = r.filter((x) => !TOTAL.test(plat(x.n))); if (a.length && t.length) avis.add('La ligne du total n’a pas été comptée en double.'); return a.length ? a : t.slice(0, 1).map((x) => ({ ...x, n: '' })); }
+const TOTAL = /^[^a-z\d]*(?:grand |sous-)?(?:totaux|total|somme|au total|repas (?:complet|au complet)|ensemble du repas|summary|overall|subtotal)\b/, HORS = /^(?:objectif|cible|but|goal|target|restant|reste|remaining|left|budget|brule|depense|burned|exercice|exercise|besoins)\b/;
+// Une dernière ligne égale à la somme des autres est un total, quel que soit son titre.
+const estSomme = (l) => { if (l.length < 3) return false; const z = l.at(-1).v, a = l.slice(0, -1); let n = 0; for (const i of [K, P, G, L]) { if (z[i] == null) continue; const q = a.reduce((x, y) => x + (y.v[i] || 0), 0); if (Math.abs(q - z[i]) > Math.max(i ? 1 : 5, 0.01 * q)) return false; if (q) n++; } return n > 1; };
+// Filet : une ligne sans nom parmi d'autres, ou une énergie d'un côté et des macros de l'autre, vient souvent d'un seul aliment coupé en deux.
+export const DOUTE = 'Ce texte a peut-être été mal découpé. Vérifie chaque ligne et coche seulement celles à garder.';
+const douteux = (l) => l.length > 1 && (l.some((x) => !x.n) || l.some((x, i) => i && [[x, l[i - 1]], [l[i - 1], x]].some(([a, b]) => a.v[K] != null && b.v[K] == null && [P, G, L].every((q) => a.v[q] == null || b.v[q] == null))));
+function sansTotal(l0, avis, texte = false) { const l = texte && estSomme(l0) ? [...l0.slice(0, -1), { ...l0.at(-1), n: 'Total' }] : l0; const r = l.filter((x) => !HORS.test(plat(x.n))), t = r.filter((x) => TOTAL.test(plat(x.n))), a = r.filter((x) => !TOTAL.test(plat(x.n))); if (a.length && t.length) avis.add('La ligne du total n’a pas été comptée en double.'); return a.length ? a : t.slice(0, 1).map((x) => ({ ...x, n: '' })); }
 
-function lireTexte(txt, avis) {
+// Une ligne remise dans la forme que lireBloc connaît. Chaque règle vise une écriture courante des assistants, des étiquettes ou des apps.
+const W_ = '(?:valeur energetique|energie|energy|calories?|proteines?|proteins?|glucides|total carbohydrates?|carbohydrates?|carbs?|lipides|matieres grasses|total fat|fat|fibres?|fibers?)(?: totaux| totales?| alimentaires)?', MACRO = '(?:proteines?|proteins?|prot\\.?|glucides|carbohydrates?|carbs?|gluc\\.?|lipides|matieres grasses|fat|lip\\.?|fibres?|fibers?|[pgcl])(?: totaux| totales?)?';
+const RE_KCAL = new RegExp(`((?:^|[,;|•·]|\\n)[^a-z\\d,;|]*(?:${MACRO}\\s*[:=–-]?\\s*[~≈]?\\s*(?:${NUM})\\s*g|(?:${NUM})\\s*g\\s*(?:de |d'|d’|of )?${MACRO})\\s*)[([]\\s*[~≈=]?\\s*(?:env\\.? |environ |soit |about )?(?:${NUM})\\s*(?:kcals?|cals?|calories)\\s*[)\\]]`, 'g');
+const RE_UNITE = new RegExp(`(${W_}\\s*)\\((g|kcal|kj)\\)(\\s*[:=|]?\\s*[~≈]?\\s*)(${NUM})(?!\\s*(?:g|k?cal|kj|\\d))`, 'g'), RE_TRIO = new RegExp(`(?<![\\d.,a-z])(${NUM})\\s*g?\\s?p(?![a-z])([\\s/·•,|—–-]+)(${NUM})\\s*g?\\s?[gc](?![a-z])([\\s/·•,|—–-]+)(${NUM})\\s*g?\\s?[lf](?![a-z])`, 'g');
+const PURE = new RegExp(`^[^a-z\\d]*(?:${W_}|prot\\.?|gluc\\.?|lip\\.?|kcal|[~≈]?\\s*(?:${NUM})\\s*(?:kcal|cal|calories|g))(?![a-z])`), OBJET = /^\s+(?!(?:par|per|pour|and|et|avec|with|dont|total|totaux|totales?|alimentaires|soit|environ|about)\b)(?:de |d'|d’|en |aux? |a )?[a-z]{3,}/;
+function refaire(l0) {
+  let l = l0; const t = plat(l); if (/^[^a-z\d]*(?:teneur\s+)?(?:amount per serving\s+)?%\s*(?:daily value|valeur quotidienne|vq|dv)/.test(t) || /^\W*\*?\s*the % daily value/.test(t)) return '';
+  l = l.replace(/\s*%\s*valeur quotidienne\s*\*?/i, ' '); // « Calories 200 % valeur quotidienne » : l'énergie, puis le titre de la colonne voisine
+  const rempl = (re, f) => { const p = plat(l); let o = '', k = 0, m; re.lastIndex = 0; while ((m = re.exec(p))) { o += l.slice(k, m.index) + f(m); k = m.index + m[0].length; if (!m[0]) break; } l = o + l.slice(k); };
+  rempl(RE_KCAL, (m) => m[1]); rempl(RE_UNITE, (m) => `${m[1]}${m[3]}${m[4]} ${m[2]}`); rempl(RE_TRIO, (m) => `protéines ${m[1]} g, glucides ${m[3]} g, lipides ${m[5]} g`); return l;
+}
+// Titre d'un aliment dont le nom contient un nutriment : « Barre de protéines (60 g) », suivi de lignes « nutriment : valeur ».
+function titreAliment(l, suite) {
+  const t = plat(l); if (!suite || !PURE.test(plat(suite)) || /\d\s*(?:kcal|kj|calories|cal)(?![a-z])/.test(t)) return false; RE_MOT.lastIndex = 0; const M = [...t.matchAll(RE_MOT)].filter((m) => !m[1]); RE_MOT.lastIndex = 0; if (M.length !== 1) return false;
+  const [m] = M, av = t.slice(0, m.index).replace(RANG, ''); return /[a-z]{3,}\s+(?:de |d'|d’|aux? |a la |en |with |of |a )?$/.test(av) || OBJET.test(t.slice(m.index + m[0].length));
+}
+const PROSE = /^[^a-z\d]*(?:astuce|conseil|note|remarque|tip|suggestion|pour (?:atteindre|augmenter|ajouter|reduire|completer)|si tu|si vous|if you|tu peux|vous pouvez|you can|ajoute|add|essaie|try|veux-tu|want)\b/;
+function lireTexte(brut, avis) {
+  const lignes = brut.split('\n', 3000).map((l) => refaire(l.slice(0, 600)));
   const out = []; let bloc = null, nom = '', vides = 0; const muet = new Set(), fermer = () => { if (bloc) { const b = lireBloc(bloc.join('\n'), avis); if (b.nb) out.push(b); } bloc = null; };
-  for (const l0 of txt.split('\n', 3000)) {
-    const l = l0.slice(0, 600), mots = /\p{L}{2}/u.test(l); if (!/[\p{L}\d]/u.test(l)) { vides++; continue; } const b = lireBloc(l, muet), titre = /valeur nutritive|nutrition facts/i.test(l);
+  for (let n = 0; n < lignes.length; n++) {
+    const l = lignes[n], mots = /\p{L}{2}/u.test(l); if (!/[\p{L}\d]/u.test(l)) { vides++; continue; } if ((out.length || bloc) && PROSE.test(plat(l))) continue; if (titreAliment(l, lignes.slice(n + 1, n + 4).find((x) => /[\p{L}\d]/u.test(x)))) { fermer(); nom = l; vides = 0; continue; }
+    const b = lireBloc(l, muet), titre = /valeur nutritive|nutrition facts/i.test(l);
     if (b.nb >= 2) { fermer(); const c = lireBloc(l, avis); if (!c.n && nom) { c.n = nomPropre(nom); } nom = ''; out.push(c); }
-    else if (b.nb === 1) { const i = b.v.findIndex((x) => x != null); if (bloc && (nom || (bloc.vus.has(i) && bloc.seul !== i))) fermer(); if (!bloc) { bloc = nom ? [nom] : []; bloc.vus = new Set(); } bloc.vus.add(i); bloc.seul = null; bloc.haut = i === K && /^[\s\d.,~≈]*(?:k?cals?|kilocalories|calories)\s*$/.test(plat(l)); bloc.push(l); nom = ''; }
+    else if (b.nb === 1) { const i = b.v.findIndex((x) => x != null); const kj = i === K ? /\d\s*kj/.test(plat(l)) : null; if (bloc && (nom || (bloc.vus.has(i) && bloc.seul !== i && !(i === K && bloc.kj != null && bloc.kj !== kj)))) fermer(); if (!bloc) { bloc = nom ? [nom] : []; bloc.vus = new Set(); } bloc.vus.add(i); if (i === K) bloc.kj = kj; bloc.seul = null; bloc.haut = i === K && /^[\s\d.,~≈]*(?:k?cals?|kilocalories|calories)\s*$/.test(plat(l)); bloc.push(l); nom = ''; }
     else if (quel(l) != null && plat(l).replace(RE_MOT, '').replace(/[^a-z]/g, '').length < 3) { if (bloc && bloc.vus.has(quel(l)) && !(bloc.haut && quel(l) === K)) fermer(); if (!bloc) { bloc = nom ? [nom] : []; bloc.vus = new Set(); } bloc.vus.add(quel(l)); bloc.seul = quel(l); bloc.push(l); nom = ''; }
     else if (bloc && !(mots && vides) && (!mots || plat(l).search(RE_MOT) >= 0)) { bloc.push(l); }
     else if (mots && !titre && l.trim().length <= 90) { if (bloc) { const suite = /^\s*(?:pour|par|per|portion|serving|sugars?|sucres?)/i.test(l) && !vides; if (suite) bloc.push(l); else { fermer(); nom = l; } } else if (!/^\s*(?:portion|serving)/i.test(l)) nom = b.par100 && !b.n ? `${nom} ${l}` : l; }
     RE_MOT.lastIndex = 0; vides = 0; if (out.length > MAX.lignes * 2) break;
   }
-  fermer(); return sansTotal(out, avis);
+  fermer(); return sansTotal(out, avis, true);
 }
 
 /* ---------- Tableaux : CSV, TSV, Markdown, et le format fixe demandé à l'assistant ---------- */
@@ -144,7 +168,7 @@ export function lire(brut, { jour = '' } = {}) {
   if (/Réponds seulement avec une ligne par aliment/.test(t)) return { lignes: [], avis: ['C’est le texte à envoyer, pas la réponse. Copie la réponse de l’assistant, puis reviens.'], quoi: 'demande' };
   const bout = (() => { const a = t.search(/[{[]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')); return a >= 0 && b > a ? t.slice(a, b + 1) : null; })();
   for (const s of [t, bout]) if (s && /^\s*[{[]/.test(s)) { let o; try { o = JSON.parse(s); } catch { continue; } if (o?.app === 'ergol') return { lignes: [], avis: ['C’est une sauvegarde Ergol. Restaure-la dans Réglages, Tes données.'], quoi: 'ergol' }; const l = lireObjet(o, avis); if (l.length) return fin(sansTotal(l, avis), 'json'); }
-  t = t.replace(/\*\*|__/g, ''); const tab = lireTableau(t, avis, jour); if (tab?.length) return fin(tab, 'tableau'); if (t.length > 60000) { t = t.slice(0, 60000); avis.add('Le texte est long : seul le début est lu.'); } return fin(lireTexte(t, avis), 'texte');
+  t = t.replace(/\*\*|__/g, ''); const tab = lireTableau(t, avis, jour); if (tab?.length) return fin(tab, 'tableau'); if (t.length > 60000) { t = t.slice(0, 60000); avis.add('Le texte est long : seul le début est lu.'); } const l = lireTexte(t, avis), doute = douteux(l); if (doute) avis.add(DOUTE); return { ...fin(l, 'texte'), doute };
 }
 // Le texte envoyé avec la photo. Le format fixe se lit sans ambiguïté au retour.
 export const DEMANDE = `Voici la photo de mon repas. Estime chaque aliment visible.
