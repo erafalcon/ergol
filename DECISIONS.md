@@ -133,3 +133,4 @@ Le pavé répond au contact, donc glisser le doigt à partir d'une touche écrit
 
 ## Texte collé de plusieurs lignes
 Rien n'est coché d'avance : la personne coche ce qu'elle a mangé, ou « Tout cocher ». Un résumé, un total ou un reste à manger ressemble trop à un aliment pour être deviné. Même règle pour un tableau, un CSV ou un JSON de plusieurs lignes, et pour une ligne qui donne plusieurs valeurs d'un même nutriment. Une ligne claire et le format demandé par l'app restent cochés. Un total probable reste visible et n'entre pas dans « Tout cocher ».
+Aucune ligne lue ne disparaît : un total, un objectif ou un reste à manger est montré, nommé dans un avis et laissé hors de « Tout cocher ». Des valeurs annoncées pour 100 g ou pour une unité sont dites et décochées.

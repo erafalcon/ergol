@@ -1,7 +1,7 @@
 // Textes réalistes venus d'autres apps, de sites et d'assistants, dont plusieurs pièges. Un champ absent doit rester null.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { lire, nombre, ecartEnergie, calculee, DEMANDE, MAX } from '../js/lecture.js';
-const _ = null, voir = (t, o) => lire(t, o).lignes.map((x) => [x.n, x.g, ...x.v]);
+const _ = null, voir = (t, o) => lire(t, o).lignes.filter((l) => !l.total).map((x) => [x.n, x.g, ...x.v]);
 const CAS = {
   'format fixe demandé à l’assistant': ['Poulet grillé; 150; 248; 46,5; 0; 5,4; 0\nRiz blanc cuit; 180; 234; 4,9; 50,8; 0,5; 0,7', [['Poulet grillé', 150, 248, 46.5, 0, 5.4, 0], ['Riz blanc cuit', 180, 234, 4.9, 50.8, 0.5, 0.7]]],
   'format fixe avec politesse, en-tête et inconnu': ['Voici mon estimation :\n\nnom; grammes; kcal; protéines; glucides; lipides; fibres\nSaumon; 140; 290; 31; 0; 18; ?\nBrocoli; 90; 31; 2,5; 6; 0,3; 2,4\n\nCe sont des estimations.', [['Saumon', 140, 290, 31, 0, 18, _], ['Brocoli', 90, 31, 2.5, 6, 0.3, 2.4]]],
@@ -88,7 +88,7 @@ const FORMES = [
   ['Protéines : 32 g → 128 kcal\nGlucides : 45 g → 180 kcal\nLipides : 12 g → 108 kcal\nTotal : 416 kcal', [[416, 32, 45, 12]]], ['Protéines : 32 g × 4 = 128 kcal\nGlucides : 45 g × 4 = 180 kcal\nLipides : 12 g × 9 = 108 kcal\nTotal : 416 kcal', [[416, 32, 45, 12]]],
   ['Protéines – 32 g, Glucides – 45 g, Lipides – 12 g, Calories – 416', [[416, 32, 45, 12]]],
 ];
-for (const [t, v, g, n] of FORMES) test(`réponse courante : ${t.slice(0, 44).replace(/\n/g, ' / ')}`, () => { const x = lire(t); assert.deepEqual(x.lignes.map((l) => l.v.slice(0, 4)), v); assert.equal(x.choisir, x.lignes.length > 1); if (g) assert.equal(x.lignes[0].g, g); if (n) assert.equal(x.lignes[0].n, n); });
+for (const [t, v, g, n] of FORMES) test(`réponse courante : ${t.slice(0, 44).replace(/\n/g, ' / ')}`, () => { const x = lire(t); assert.deepEqual(x.lignes.filter((l) => !l.total).map((l) => l.v.slice(0, 4)), v); assert.equal(x.choisir, x.lignes.length > 1); if (g) assert.equal(x.lignes[0].g, g); if (n) assert.equal(x.lignes[0].n, n); });
 test('texte libre de plusieurs lignes : à cocher soi-même; une ligne, un tableau ou un JSON : non', () => {
   for (const t of ['Ton assiette contient environ 250 kcal.\n- Poulet (150 g) : 248 kcal, 46 g de protéines, 0 g de glucides, 5 g de lipides', '- Poulet : 248 kcal, 46 g de protéines, 0 g de glucides, 5 g de lipides\nEn résumé, environ 250 kcal et 46 g de protéines.', 'Soupe : 200 kcal\nBol du midi : protéines 20 g, glucides 22 g, lipides 7 g']) { const x = lire(t); assert.equal(x.lignes.length, 2); assert.ok(x.choisir && x.doute); }
   assert.ok(lire('[{"name":"Poulet","calories":248},{"name":"Riz","calories":234}]').choisir); assert.ok(lire('Aliment;kcal;Protéines\nPoulet;248;46\nRiz;234;5').choisir);
@@ -112,5 +112,15 @@ test('tableau avec 100 g et portion : la portion, sans recalcul', () => {
   const c = lire('Aliment;Quantité (g);kcal/100 g;Protéines/100 g\nPoulet;150;165;31'); assert.deepEqual(c.lignes[0].v.slice(0, 2), [247.5, 46.5]); assert.ok(!c.choisir);
   assert.deepEqual(lire('Aliment;kcal;Protéines (%);Protéines (g)\nPoulet;240–260;74;46').lignes[0].v.slice(0, 2), [250, 46]);
 });
-test('ce qui reste à manger n’est pas un repas', () => { const x = lire('| Repas | Calories | Protéines |\n|---|---|---|\n| Déjeuner | 450 | 30 |\n| Dîner | 712 | 45 |\n| Total | 1162 | 75 |\n| Il te reste | 1208 | 65 |'); assert.deepEqual(x.lignes.map((l) => l.n), ['Déjeuner', 'Dîner']); });
+test('ce qui reste à manger n’est pas un repas', () => { const x = lire('| Repas | Calories | Protéines |\n|---|---|---|\n| Déjeuner | 450 | 30 |\n| Dîner | 712 | 45 |\n| Total | 1162 | 75 |\n| Il te reste | 1208 | 65 |'); assert.deepEqual(x.lignes.filter((l) => !l.total).map((l) => l.n), ['Déjeuner', 'Dîner']); });
 test('deux aliments sur une ligne : pas coché d’avance', () => { const x = lire('Burger 512 kcal, frites 347 kcal, cola 150 kcal'); assert.equal(x.lignes.length, 1); assert.ok(x.choisir); });
+test('aucune ligne ne disparaît : « restants », « Total 0 % », objectif et reste mis de côté', () => {
+  for (const n of ['Restants de lasagne', 'Poulet restant d’hier', 'Reste de pâté chinois', 'Lasagne restante']) for (const t of [`${n} : 420 kcal, 26 g de protéines`, `Riz; 150; 200; 4; 45; 0; 1\n${n}; 300; 420; 26; 38; 18; 4`, `Aliment;kcal;Protéines\nRiz;200;4\n${n};420;26`]) assert.ok(lire(t).lignes.some((l) => l.v[0] === 420), t);
+  const x = lire('Poutine; 400; 740; 22; 80; 37; 6\nIl te reste; ; 1660; 158; 170; 43; '); assert.equal(x.lignes.length, 2); assert.ok(x.lignes[1].total && x.choisir && x.avis.some((a) => /il te reste/i.test(a)));
+  assert.ok(lire('Riz : 234 kcal, 5 g de protéines\nTotal 0 % nature : 90 kcal, 18 g de protéines').lignes.some((l) => l.v[0] === 90));
+});
+test('un compte à la fin ne décale pas les macros', () => { for (const z of ['(2 portions)', '(1 bol)', '(3 pointes)', ', 2 portions']) assert.deepEqual(lire(`Gruau : 300 kcal, 10 g de protéines, 50 g de glucides, 6 g de lipides ${z}`).lignes[0].v.slice(0, 4), [300, 10, 50, 6], z); });
+test('valeurs à l’unité ou pour 100 g annoncées à côté : dites et décochées', () => {
+  for (const t of ['2 œufs : 70 kcal, 6 g de protéines, 0,5 g de glucides et 5 g de lipides chacun', 'Food,Servings,Calories per serving,Protein,Carbs,Fat\nYogurt,2,100,17,6,0', 'Valeurs pour 100 g :\nPoulet : 165 kcal, 31 g de protéines, 0 g de glucides, 3,6 g de lipides']) { const x = lire(t); assert.ok(x.choisir && x.avis.length, t); }
+  assert.equal(lire('{"name":"Barre","calories":120,"protein":6,"carbs":15,"fat":4,"per_100g":{"calories":400,"protein":20,"carbs":50,"fat":13}}').lignes[0].v[0], 120);
+});
