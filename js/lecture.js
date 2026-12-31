@@ -81,12 +81,20 @@ function lireBloc(txt, avis) {
   const w = borner(v, avis); return { n: nomPropre(nom.replace(/\(\s*(?:env\.?|environ|about)?\s*\)/i, '')), g: par100 ? 100 : g > 0 && g <= MAX.g ? g : null, v: w, par100, nb: w.filter((x) => x != null).length };
 }
 const TOTAL = /^[^a-z\d]*(?:grand |sous-)?(?:totaux|total|somme|au total|repas (?:complet|au complet)|ensemble du repas|summary|overall|subtotal)\b/, HORS = /^(?:objectif|cible|but|goal|target|restant|reste|remaining|left|budget|brule|depense|burned|exercice|exercise|besoins)\b/;
-// Une dernière ligne égale à la somme des autres est un total, quel que soit son titre.
-const estSomme = (l) => { if (l.length < 3) return false; const z = l.at(-1).v, a = l.slice(0, -1); let n = 0; for (const i of [K, P, G, L]) { if (z[i] == null) continue; const q = a.reduce((x, y) => x + (y.v[i] || 0), 0); if (Math.abs(q - z[i]) > Math.max(i ? 1 : 5, 0.01 * q)) return false; if (q) n++; } return n > 1; };
+// Lignes qui valent à peu près la somme des autres, ou de celles qui les suivent ou les précèdent : un total ou un sous-total, quel que soit son titre.
+// Rien n'est retiré, car un vrai aliment peut tomber juste par hasard : l'écran décoche la ligne et le dit.
+const ener = (x) => x.v[K] ?? calculee(x.v);
+const vaut = (z, o, serre) => { const q = o.reduce((a, x) => a + (ener(x) || 0), 0), k = ener(z); if (k == null || q < 100 || Math.abs(k - q) > (serre ? 0.025 : 0.05) * q) return false; return [P, G, L].every((n) => { const w = o.reduce((a, x) => a + (x.v[n] || 0), 0); return z.v[n] == null || Math.abs(z.v[n] - w) <= Math.max(serre ? 2 : 3, (serre ? 0.05 : 0.1) * w); }); };
+function totaux(l) {
+  const T = new Set(); if (l.length < 3 || l.length > 120) return T; const k = (x) => ener(x) || 0;
+  l.forEach((z, i) => { const o = l.filter((_, j) => j !== i), sans = o.filter((x) => Math.abs(k(x) - k(z)) > 0.05 * k(z)); if (vaut(z, o) || (sans.length > 1 && sans.length < o.length && vaut(z, sans))) T.add(i); });
+  if (!T.size) for (let i = 0; i < l.length; i++) { for (let b = i + 3; b <= l.length && !T.has(i); b++) if (vaut(l[i], l.slice(i + 1, b), true)) T.add(i); for (let a = i - 2; a >= 0 && !T.has(i); a--) { const o = l.slice(a, i).filter((_, j) => !T.has(a + j)); if (o.length > 1 && vaut(l[i], o, true)) T.add(i); } }
+  return T;
+}
 // Filet : une ligne sans nom parmi d'autres, ou une énergie d'un côté et des macros de l'autre, vient souvent d'un seul aliment coupé en deux.
 export const DOUTE = 'Ce texte a peut-être été mal découpé. Vérifie chaque ligne et coche seulement celles à garder.';
-const douteux = (l) => l.length > 1 && (l.some((x) => !x.n) || l.some((x, i) => i && [[x, l[i - 1]], [l[i - 1], x]].some(([a, b]) => a.v[K] != null && b.v[K] == null && [P, G, L].every((q) => a.v[q] == null || b.v[q] == null))));
-function sansTotal(l0, avis, texte = false) { const l = texte && estSomme(l0) ? [...l0.slice(0, -1), { ...l0.at(-1), n: 'Total' }] : l0; const r = l.filter((x) => !HORS.test(plat(x.n))), t = r.filter((x) => TOTAL.test(plat(x.n))), a = r.filter((x) => !TOTAL.test(plat(x.n))); if (a.length && t.length) avis.add('La ligne du total n’a pas été comptée en double.'); return a.length ? a : t.slice(0, 1).map((x) => ({ ...x, n: '' })); }
+const douteux = (l) => l.length > 1 && (l.some((x) => !x.n) || (l.length === 2 && l[0].v[K] >= 100 && l[0].n !== l[1].n && l[0].v.join() === l[1].v.join()) || l.some((x, i) => i && [[x, l[i - 1]], [l[i - 1], x]].some(([a, b]) => a.v[K] != null && b.v[K] == null && [P, G, L].every((q) => a.v[q] == null || b.v[q] == null))));
+function sansTotal(l, avis) { const r = l.filter((x) => !HORS.test(plat(x.n))), t = r.filter((x) => TOTAL.test(plat(x.n))), a = r.filter((x) => !TOTAL.test(plat(x.n))); if (a.length && t.length) avis.add('La ligne du total n’a pas été comptée en double.'); return a.length ? a : t.slice(0, 1).map((x) => ({ ...x, n: '' })); }
 
 // Une ligne remise dans la forme que lireBloc connaît. Chaque règle vise une écriture courante des assistants, des étiquettes ou des apps.
 const W_ = '(?:valeur energetique|energie|energy|calories?|proteines?|proteins?|glucides|total carbohydrates?|carbohydrates?|carbs?|lipides|matieres grasses|total fat|fat|fibres?|fibers?)(?: totaux| totales?| alimentaires)?', MACRO = '(?:proteines?|proteins?|prot\\.?|glucides|carbohydrates?|carbs?|gluc\\.?|lipides|matieres grasses|fat|lip\\.?|fibres?|fibers?|[pgcl])(?: totaux| totales?)?';
@@ -105,12 +113,14 @@ function titreAliment(l, suite) {
   const [m] = M, av = t.slice(0, m.index).replace(RANG, ''); return /[a-z]{3,}\s+(?:de |d'|d’|aux? |a la |en |with |of |a )?$/.test(av) || OBJET.test(t.slice(m.index + m[0].length));
 }
 const PROSE = /^[^a-z\d]*(?:astuce|conseil|note|remarque|tip|suggestion|pour (?:atteindre|augmenter|ajouter|reduire|completer)|si tu|si vous|if you|tu peux|vous pouvez|you can|ajoute|add|essaie|try|veux-tu|want)\b/;
+// « Protéines : 32 g → 128 kcal », une ligne par macro : ces kcal sont celles de la macro. Il en faut au moins deux, sinon c'est peut-être un aliment.
+const RE_LIGNE = new RegExp(`^([^a-z\\d]*(?:${MACRO}\\s*[:=–-]?\\s*[~≈]?\\s*(?:${NUM})\\s*g|(?:${NUM})\\s*g\\s*(?:de |d'|d’|of )?${MACRO}))(?![a-z])\\s*[→=×x*,|–—-][^a-z\\d]*(?:(?:soit|environ|env\\.?)\\s*)?(?:[49]\\s*(?:kcal/g\\s*)?=\\s*)?(?:${NUM})\\s*(?:kcals?|cals?|calories)[^a-z\\d]*$`);
 function lireTexte(brut, avis) {
-  const lignes = brut.split('\n', 3000).map((l) => refaire(l.slice(0, 600)));
+  let lignes = brut.split('\n', 3000).map((l) => refaire(l.slice(0, 600))); const parMacro = lignes.map((l) => plat(l).match(RE_LIGNE)); if (parMacro.filter(Boolean).length > 1) lignes = lignes.map((l, i) => (parMacro[i] ? l.slice(0, parMacro[i][1].length) : l));
   const out = []; let bloc = null, nom = '', vides = 0; const muet = new Set(), fermer = () => { if (bloc) { const b = lireBloc(bloc.join('\n'), avis); if (b.nb) out.push(b); } bloc = null; };
   for (let n = 0; n < lignes.length; n++) {
     const l = lignes[n], mots = /\p{L}{2}/u.test(l); if (!/[\p{L}\d]/u.test(l)) { vides++; continue; } if ((out.length || bloc) && PROSE.test(plat(l))) continue; if (titreAliment(l, lignes.slice(n + 1, n + 4).find((x) => /[\p{L}\d]/u.test(x)))) { fermer(); nom = l; vides = 0; continue; }
-    const b = lireBloc(l, muet), titre = /valeur nutritive|nutrition facts/i.test(l);
+    const b = lireBloc(l, muet), titre = /valeurs? nutritives?|nutrition facts|informations? nutritionnelles?/i.test(l) || /^[^a-z]*(?:macro(?:nutriment|nutrient)?s?|details?|repartition|breakdown)\s*:?[^a-z]*$/.test(plat(l));
     if (b.nb >= 2) { fermer(); const c = lireBloc(l, avis); if (!c.n && nom) { c.n = nomPropre(nom); } nom = ''; out.push(c); }
     else if (b.nb === 1) { const i = b.v.findIndex((x) => x != null); const kj = i === K ? /\d\s*kj/.test(plat(l)) : null; if (bloc && (nom || (bloc.vus.has(i) && bloc.seul !== i && !(i === K && bloc.kj != null && bloc.kj !== kj)))) fermer(); if (!bloc) { bloc = nom ? [nom] : []; bloc.vus = new Set(); } bloc.vus.add(i); if (i === K) bloc.kj = kj; bloc.seul = null; bloc.haut = i === K && /^[\s\d.,~≈]*(?:k?cals?|kilocalories|calories)\s*$/.test(plat(l)); bloc.push(l); nom = ''; }
     else if (quel(l) != null && plat(l).replace(RE_MOT, '').replace(/[^a-z]/g, '').length < 3) { if (bloc && bloc.vus.has(quel(l)) && !(bloc.haut && quel(l) === K)) fermer(); if (!bloc) { bloc = nom ? [nom] : []; bloc.vus = new Set(); } bloc.vus.add(quel(l)); bloc.seul = quel(l); bloc.push(l); nom = ''; }
@@ -118,7 +128,7 @@ function lireTexte(brut, avis) {
     else if (mots && !titre && l.trim().length <= 90) { if (bloc) { const suite = /^\s*(?:pour|par|per|portion|serving|sugars?|sucres?)/i.test(l) && !vides; if (suite) bloc.push(l); else { fermer(); nom = l; } } else if (!/^\s*(?:portion|serving)/i.test(l)) nom = b.par100 && !b.n ? `${nom} ${l}` : l; }
     RE_MOT.lastIndex = 0; vides = 0; if (out.length > MAX.lignes * 2) break;
   }
-  fermer(); return sansTotal(out, avis, true);
+  fermer(); return sansTotal(out, avis);
 }
 
 /* ---------- Tableaux : CSV, TSV, Markdown, et le format fixe demandé à l'assistant ---------- */
@@ -163,12 +173,13 @@ function lireObjet(o, avis, prof = 0) {
 }
 
 export function lire(brut, { jour = '' } = {}) {
-  const avis = new Set(), fin = (l, quoi) => { const r = (l || []).filter((x) => x.nb); if (r.length > MAX.lignes) avis.add(`Seules les ${MAX.lignes} premières lignes sont lues.`); return { lignes: r.slice(0, MAX.lignes).map(({ nb, ...x }) => ({ ...x, par100: !!x.par100 })), avis: [...avis], quoi }; };
+  const avis = new Set(), fin = (l, quoi) => { const r = (l || []).filter((x) => x.nb); if (r.length > MAX.lignes) avis.add(`Seules les ${MAX.lignes} premières lignes sont lues.`); const T = totaux(r), doute = !T.size && quoi === 'texte' && douteux(r); if (doute) avis.add(DOUTE); if (T.size) avis.add(T.size > 1 ? 'Des lignes ressemblent à des totaux. Elles sont décochées, pour ne rien compter deux fois.' : `${[...T].map((i) => (r[i].n ? `« ${r[i].n} »` : 'Une ligne'))[0]} ressemble au total des autres lignes. La ligne est décochée, pour ne rien compter deux fois.`);
+    return { lignes: r.slice(0, MAX.lignes).map(({ nb, ...x }, i) => ({ ...x, par100: !!x.par100, ...(T.has(i) ? { total: true } : {}) })), avis: [...avis], quoi, doute: doute || T.size > 0 }; };
   let t = propre(String(brut ?? '').slice(0, MAX.octets)); if (!t.trim()) return { lignes: [], avis: [], quoi: 'vide' };
   if (/Réponds seulement avec une ligne par aliment/.test(t)) return { lignes: [], avis: ['C’est le texte à envoyer, pas la réponse. Copie la réponse de l’assistant, puis reviens.'], quoi: 'demande' };
   const bout = (() => { const a = t.search(/[{[]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')); return a >= 0 && b > a ? t.slice(a, b + 1) : null; })();
   for (const s of [t, bout]) if (s && /^\s*[{[]/.test(s)) { let o; try { o = JSON.parse(s); } catch { continue; } if (o?.app === 'ergol') return { lignes: [], avis: ['C’est une sauvegarde Ergol. Restaure-la dans Réglages, Tes données.'], quoi: 'ergol' }; const l = lireObjet(o, avis); if (l.length) return fin(sansTotal(l, avis), 'json'); }
-  t = t.replace(/\*\*|__/g, ''); const tab = lireTableau(t, avis, jour); if (tab?.length) return fin(tab, 'tableau'); if (t.length > 60000) { t = t.slice(0, 60000); avis.add('Le texte est long : seul le début est lu.'); } const l = lireTexte(t, avis), doute = douteux(l); if (doute) avis.add(DOUTE); return { ...fin(l, 'texte'), doute };
+  t = t.replace(/\*\*|__/g, ''); const tab = lireTableau(t, avis, jour); if (tab?.length) return fin(tab, 'tableau'); if (t.length > 60000) { t = t.slice(0, 60000); avis.add('Le texte est long : seul le début est lu.'); } return fin(lireTexte(t, avis), 'texte');
 }
 // Le texte envoyé avec la photo. Le format fixe se lit sans ambiguïté au retour.
 export const DEMANDE = `Voici la photo de mon repas. Estime chaque aliment visible.
