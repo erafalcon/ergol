@@ -5,7 +5,7 @@ import { LOTS } from './sauvegarde.js';
 const CLIENT = '239044947215-0j6qqtcfo30r1bfh7sk0bpfia3mllnq7.apps.googleusercontent.com'; // identifiant public, il n'y a aucun code secret
 export const PORTEE = 'https://www.googleapis.com/auth/drive.file'; // seulement les fichiers créés par Ergol
 const SCRIPT = 'https://accounts.google.com/gsi/client', API = 'https://www.googleapis.com/drive/v3/files', ENVOI = 'https://www.googleapis.com/upload/drive/v3/files', ABOUT = 'https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', CHAMPS = 'id,name,size,sha256Checksum,trashed,modifiedTime,appProperties';
-export const REGLE = { attentes: [1000, 2500, 6000], simple: 5e6, max: 1e8, delai: 3e4, fenetre: 12e4, rouvrir: 700, script: 2e4, ecartMax: 5 }; // simple : au-delà, Google demande un envoi en deux temps
+export const REGLE = { attentes: [1000, 2500, 6000], simple: 5e6, max: 1e8, delai: 3e4, fenetre: 6e5, rouvrir: 700, script: 2e4, ecartMax: 5 }; // simple : au-delà, Google demande un envoi en deux temps
 
 /* ---------- Erreurs : un code, jamais le texte de Google ni le jeton ---------- */
 export const MOTS = {
@@ -139,6 +139,9 @@ async function idsDe(f) { let g; try { g = JSON.parse(localStorage.getItem(CLE_I
 // Combien d'éléments de Drive (d) manquent à ce qu'on s'apprête à écrire (t). Infinity : ne jamais remplacer.
 export function manquants(d, t) { if (!d || !t) return Infinity; let n = 0; for (const l in d) { const s = new Set(t[l]), k = d[l].filter((x) => !s.has(x)).length; if (k && (l === 'seances' || (l === 'photos' && !t.photos.length))) return Infinity; n += k; } return n; }
 
+// Pertes permises pour toute la vie du fichier : 5, mais jamais plus d'un cinquième de ce qu'il contient. Une seule reste toujours permise.
+export const plafond = (d) => Math.min(REGLE.ecartMax, Math.max(1, Math.floor(Object.values(d || {}).reduce((n, l) => n + l.length, 0) / 5)));
+
 /* ---------- Envoi ---------- */
 const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
 const empreinte = async (b) => hex(await crypto.subtle.digest('SHA-256', b));
@@ -157,7 +160,7 @@ async function poser({ blob, resume, le, ids }, sha, neuf, reprise) {
   const moi = appareil(), semaine = semaineIso(cle(new Date(le))), L = (await chercher(`${a('ergol', 'copie')} and ${a('semaine', semaine)}`)).map(lireFiche); if (etat().fichier?.semaine === semaine) await completer(L);
   const mien = L.filter((x) => x.appareil === moi).sort(recent)[0]; let f = null, ote = 0, aCote = null;
   if (reprise && mien?.brut === String(le)) { f = mien; ote = mien.ote; } // écrit par un essai précédent dont la réponse s'est perdue
-  else if (mien && neuf) aCote = 'restauration'; else if (mien) { ote = mien.ote + manquants(await idsDe(mien), ids); if (ote <= REGLE.ecartMax) f = mien; else { ote = 0; aCote = 'complete'; } } else if (L.length) aCote = 'appareil';
+  else if (mien && neuf) aCote = 'restauration'; else if (mien) { const d = await idsDe(mien); ote = mien.ote + manquants(d, ids); if (ote <= plafond(d)) f = mien; else { ote = 0; aCote = 'complete'; } } else if (L.length) aCote = 'appareil';
   const meta = { appProperties: { ergol: 'copie', semaine, appareil: moi, le: String(le), ote: String(ote), ...Object.fromEntries(Object.entries(resume).map(([k, v]) => [k, String(v)])) } };
   if (!f) { const noms = new Set(L.map((q) => q.nom)); let i = 1, nom = `ergol-${semaine}.json`; while (noms.has(nom)) nom = `ergol-${semaine}-${++i}.json`; Object.assign(meta, { name: nom, mimeType: 'application/json', parents: [await dossier()] }); }
   let r = await envoyer(f?.id, meta, blob); if (r?.id && r.size == null) r = await appel(url(chemin(r.id), { fields: CHAMPS }));
