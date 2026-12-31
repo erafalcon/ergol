@@ -88,13 +88,20 @@ const FORMES = [
   ['Protéines : 32 g → 128 kcal\nGlucides : 45 g → 180 kcal\nLipides : 12 g → 108 kcal\nTotal : 416 kcal', [[416, 32, 45, 12]]], ['Protéines : 32 g × 4 = 128 kcal\nGlucides : 45 g × 4 = 180 kcal\nLipides : 12 g × 9 = 108 kcal\nTotal : 416 kcal', [[416, 32, 45, 12]]],
   ['Protéines – 32 g, Glucides – 45 g, Lipides – 12 g, Calories – 416', [[416, 32, 45, 12]]],
 ];
-for (const [t, v, g, n] of FORMES) test(`réponse courante : ${t.slice(0, 44).replace(/\n/g, ' / ')}`, () => { const x = lire(t); assert.deepEqual(x.lignes.map((l) => l.v.slice(0, 4)), v); assert.ok(!x.doute); if (g) assert.equal(x.lignes[0].g, g); if (n) assert.equal(x.lignes[0].n, n); });
-test('filet : un texte qui semble coupé en deux avertit', () => { for (const t of ['Soupe : 200 kcal\nBol du midi : protéines 20 g, glucides 22 g, lipides 7 g']) { const x = lire(t); assert.equal(x.lignes.length, 2); assert.ok(x.doute); assert.ok(x.avis.some((a) => /mal découpé/.test(a))); } assert.ok(!lire('Poulet : 248 kcal, protéines 46 g, lipides 5 g\nRiz : 234 kcal, protéines 5 g, glucides 51 g').doute); });
+for (const [t, v, g, n] of FORMES) test(`réponse courante : ${t.slice(0, 44).replace(/\n/g, ' / ')}`, () => { const x = lire(t); assert.deepEqual(x.lignes.map((l) => l.v.slice(0, 4)), v); assert.equal(x.choisir, x.lignes.length > 1); if (g) assert.equal(x.lignes[0].g, g); if (n) assert.equal(x.lignes[0].n, n); });
+test('texte libre de plusieurs lignes : à cocher soi-même; une ligne, un tableau ou un JSON : non', () => {
+  for (const t of ['Ton assiette contient environ 250 kcal.\n- Poulet (150 g) : 248 kcal, 46 g de protéines, 0 g de glucides, 5 g de lipides', '- Poulet : 248 kcal, 46 g de protéines, 0 g de glucides, 5 g de lipides\nEn résumé, environ 250 kcal et 46 g de protéines.', 'Soupe : 200 kcal\nBol du midi : protéines 20 g, glucides 22 g, lipides 7 g']) { const x = lire(t); assert.equal(x.lignes.length, 2); assert.ok(x.choisir && x.doute); }
+  for (const t of ['Poulet : 248 kcal, 46 g de protéines', 'Poulet; 150; 248; 46; 0; 5; 0\nRiz; 180; 234; 5; 51; 0,5; 1', '[{"name":"Poulet","calories":248},{"name":"Riz","calories":234}]']) assert.ok(!lire(t).choisir && !lire(t).doute, t);
+});
+test('tableau tourné et colonnes P, G, L', () => {
+  const x = lire('| Nutriment | Poulet | Riz |\n|---|---|---|\n| Calories | 248 | 234 |\n| Protéines | 46 g | 5 g |\n| Glucides | 0 g | 51 g |\n| Lipides | 5 g | 0,5 g |'); assert.deepEqual(x.lignes.map((l) => [l.n, ...l.v.slice(0, 4)]), [['Poulet', 248, 46, 0, 5], ['Riz', 234, 5, 51, 0.5]]); assert.ok(x.choisir);
+  assert.deepEqual(lire('| Aliment | kcal | P | G | L |\n|---|---|---|---|---|\n| Poulet | 248 | 46 | 0 | 5 |').lignes[0].v.slice(0, 4), [248, 46, 0, 5]);
+});
 test('total avant, après, arrondi ou par repas : décoché, jamais retiré', () => {
   const B = 'Burger : 540 kcal, 28 g protéines, 40 g glucides, 29 g lipides', F = 'Frites : 319 kcal, 4 g protéines, 41 g glucides, 15 g lipides', M = '850 kcal, 32 g protéines, 81 g glucides, 44 g lipides', T = (t) => lire(t).lignes.map((l) => !!l.total);
   assert.deepEqual(T(`Burger et frites : ${M}\n- ${B}\n- ${F}`), [true, false, false]); assert.deepEqual(T(`${B}\n${F}\nEn tout : environ ${M}`), [false, false, true]); assert.deepEqual(T(`Dîner : 860 kcal\n${B}\n${F}`), [true, false, false]);
   assert.deepEqual(T(`Ton repas : ${M}\n${B}\n${F}\nBilan : ${M}`), [true, false, false, true]);
   assert.deepEqual(T(`Déjeuner : 300 kcal\nPain : 180 kcal, 6 g protéines, 34 g glucides, 2 g lipides\nBeurre : 120 kcal, 0 g protéines, 0 g glucides, 13 g lipides\nDîner : 859 kcal\n${B}\n${F}`), [true, false, false, true, false, false]);
   assert.deepEqual(T('Aliment;kcal;Protéines;Glucides;Lipides\nBurger;540;28;40;29\nFrites;319;4;41;15\nRepas;859;32;81;44'), [false, false, true]);
-  const x = lire(`${B}\n${F}`); assert.ok(!x.doute); assert.equal(x.lignes.length, 2); assert.equal(lire(`${B}\n${F}\nEn tout : ${M}`).lignes.length, 3);
+  const x = lire(`${B}\n${F}`); assert.equal(x.lignes.length, 2); assert.equal(lire(`${B}\n${F}\nEn tout : ${M}`).lignes.length, 3);
 });

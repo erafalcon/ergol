@@ -33,3 +33,6 @@
 @media (max-height: 800px) { .mv:not(.petit) { --h: 108px; } .f-macros .bascule { min-height: 48px; } .ph-grande { max-height: 30dvh; } .cp-hote { height: 210px; } .mac-nom.champ { margin-bottom: var(--e2); } }
 @media (max-width: 380px) { .mv { gap: 4px; } .mv-nom { font-size: 12px; letter-spacing: -.01em; } .mv-c b { font-size: 17px; } .mv-c small, .mv-c em { font-size: 12px; } .petit .mv-c small { font-size: 11px; } .mac-champs { gap: 4px; } .tendance b { font-size: 22px; } .f-macros .acces .b { padding: 8px; } }
 .puces.defile + .mv-hote { margin-top: var(--e3); }
+
+.ver-t { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); margin: var(--e4) 0 var(--e2); } .ver-t h3 { margin: 0; } .ver-t .puce { flex: none; }
+.ver-u.choix .ver.non, .ver-u.choix .ver.non * { opacity: 1; }
