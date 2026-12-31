@@ -66,3 +66,9 @@ test('« 100 g carbs » dans une liste n’est pas un titre de colonne', () => {
   assert.deepEqual(r.map((x) => x.v), [[650, 28, 100, 15.3, 5], [751, 30, 98.5, 26.3, 5]]);
   assert.deepEqual(lire('Nom;kcal/100g;Protéines pour 100 g;Glucides_100g;Lipides (100 g)\nRiz;130;2,7;28;0,3').lignes[0].v.slice(0, 4), [130, 2.7, 28, 0.3]);
 });
+test('noms qui contiennent un nutriment, avec quantité, fraction, volume ou poids devant', () => {
+  const corps = [': 210 kcal, 21 g de protéines, 23 g de glucides, 5 g de lipides, 3 g de fibres', ' : protéines 21 g, glucides 23 g, lipides 5 g, fibres 3 g, 210 kcal', ': 210 calories, 21g protein, 23g carbs, 5g fat, 3g fiber', ' – 210 kcal | P: 21 g | G: 23 g | L: 5 g'], V = [210, 21, 23, 5, 3];
+  for (const a of ['', '1. 2 ', '1/2 ', '1,5 ', 'x2 ', '(2) ', '250 ml de ', 'Collation 1 : ', '60 g de ', '150g ']) for (const m of ['barre de protéines', 'protéine en poudre', 'pain aux fibres', 'protein bar', 'fat free yogurt', 'gras de canard', 'poulet']) for (const p of ['', ' (60 g)', ', 60 g']) for (const c of corps) { const l = lire(a + m + p + c).lignes; assert.equal(l.length, 1); l[0].v.forEach((y, i) => assert.ok(y == null || y === V[i], `${a}${m}${p}${c} : ${l[0].v}`)); }
+});
+test('titres de colonne avec 100 g, écrits de plusieurs façons', () => { for (const f of [(n) => `${n}, 100 g`, (n) => `${n}: 100g`, (n) => `${n} - 100 g`, (n) => `${n} [100g]`, (n) => `100 g ${n}`]) { const r = lire(`Aliment;${['Calories', 'Protéines', 'Glucides', 'Lipides'].map(f).join(';')}\nPâtes;463;13;63;23`).lignes; assert.equal(r.length, 1); assert.deepEqual([r[0].n, ...r[0].v.slice(0, 4), r[0].par100], ['Pâtes', 463, 13, 63, 23, true], f('X')); } });
+test('valeur au-dessus du nom : un seul aliment', () => { const r = lire('Omelette\n300 kcal\nCalories\n23 g\nProtéines\n4 g\nGlucides\n21 g\nLipides').lignes; assert.equal(r.length, 1); assert.deepEqual(r[0].v.slice(0, 4), [300, 23, 4, 21]); });
