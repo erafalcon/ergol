@@ -3,6 +3,8 @@
 // Les guides ne sont pas copiés. Les sources vont dans un fichier à part, lu seulement par la page « Sources ».
 import fs from 'node:fs';
 import path from 'node:path';
+import * as K from './corrections.mjs';
+import { RECETTES, SECURITE } from './recettes.mjs';
 const [, , E, N, sortie = 'data'] = process.argv;
 if (!E || !N) { console.error('Deux dossiers sont requis : entraînement, puis nutrition.'); process.exit(1); }
 const lire = (d, f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
@@ -99,17 +101,22 @@ ecrire('regles.json', {
   ],
 });
 
-/* ---------- Repas et aliments mis en avant : les valeurs restent celles de foods.json ---------- */
-const foods = JSON.parse(fs.readFileSync(path.join(sortie, 'foods.json'), 'utf8')), codes = new Map(foods.foods.map((f) => [f[0], f]));
-const parId = Object.fromEntries(al.aliments.map((a) => [a.id, a]));
-for (const a of al.aliments) { const f = codes.get(a.fcen.code) || stop(`Code absent de foods.json : ${a.id}`); if (Math.abs(f[4] - a.pour_100g.kcal) > 1.5) console.warn('Énergie différente :', a.id, f[4], a.pour_100g.kcal); }
-const R = { dejeuner: 'dej', repas: 'din', collation: 'col' };
-ecrire('repas-modeles.json', { repas: rp.repas.map((r) => { const items = r.ingredients.map((i) => [parId[i.aliment_id].fcen.code, i.g]), t = [4, 5, 6, 7, 8].map((c) => items.reduce((s, [k, g]) => s + ((codes.get(k)[c] || 0) * g) / 100, 0)); if (Math.abs(t[0] - r.totaux.kcal) > 8) console.warn('Total différent :', r.id, Math.round(t[0]), r.totaux.kcal); return { id: r.id, nom: r.nom, r: R[r.type] || stop(r.type), items, t: t.map((v) => Math.round(v)), min: r.temps_min, tags: r.etiquettes, allergenes: r.allergenes, note: r.preparation }; }) });
-const vieux = fs.existsSync(path.join(sortie, 'courants.json')) ? JSON.parse(fs.readFileSync(path.join(sortie, 'courants.json'), 'utf8')).aliments : [], pris = new Set(al.aliments.map((a) => a.fcen.code));
+/* ---------- Repas et aliments mis en avant : les valeurs restent celles de foods.json. corrections.mjs passe après les fichiers de l'expert ---------- */
+const foods = JSON.parse(fs.readFileSync(path.join(sortie, 'foods.json'), 'utf8')), codes = new Map(foods.foods.map((f) => [f[0], f])), fiche = (c) => codes.get(c) || stop(`Code absent de foods.json : ${c}`);
+const parId = Object.fromEntries(al.aliments.map((a) => [a.id, a])), code = (id) => { const c = parId[id].fcen.code; return K.REMPLACE[c]?.par || c; };
+for (const a of al.aliments) { const f = fiche(a.fcen.code); if (Math.abs(f[4] - a.pour_100g.kcal) > 1.5) console.warn('Énergie différente :', a.id, f[4], a.pour_100g.kcal); }
+const R = { dejeuner: 'dej', repas: 'din', collation: 'col' }, total = (items) => [4, 5, 6, 7, 8].map((c) => items.reduce((s, [k, g]) => s + ((fiche(k)[c] || 0) * g) / 100, 0));
+// Groupe de l'aliment qui apporte le plus de protéines : deux idées de suite n'ont pas la même.
+const principal = (items) => fiche([...items].sort((a, b) => fiche(b[0])[5] * b[1] - fiche(a[0])[5] * a[1])[0][0])[3];
+ecrire('repas-modeles.json', { repas: rp.repas.map((r) => { const items = r.ingredients.map((i) => [code(i.aliment_id), i.g]), t = total(items); if (Math.abs(t[0] - r.totaux.kcal) > 8) console.warn('Total différent :', r.id, Math.round(t[0]), r.totaux.kcal); return { id: r.id, nom: r.nom, r: R[r.type] || stop(r.type), items, t: t.map((v) => Math.round(v)), pr: principal(items), min: r.temps_min, tags: r.etiquettes, allergenes: r.allergenes, note: r.preparation }; }) });
+// t : une portion, à une décimale. Une fibre non mesurée compte pour zéro et le dit.
+ecrire('recettes.json', { recettes: RECETTES.map(({ gras, ...r }) => { const items = r.ingredients.map(([c, g]) => [c, g]), t = total(items).map((v) => Math.round((v / r.portions) * 10) / 10), x = gras && r.ingredients.find(([c]) => c === items[0][0]), plus = gras && Math.round(((fiche(gras.code)[4] - fiche(x[0])[4]) * x[1]) / 100 / r.portions / 10) * 10; return { ...r, t, pr: principal(items), ...(gras ? { noteKcal: gras.texte.replace('{n}', plus) } : {}) }; }) });
+const vieux = fs.existsSync(path.join(sortie, 'courants.json')) ? JSON.parse(fs.readFileSync(path.join(sortie, 'courants.json'), 'utf8')).aliments : [], liste0 = [...al.aliments.map((a) => { const q = K.REMPLACE[a.fcen.code]; return [q?.par || a.fcen.code, q?.nom || a.nom, Math.round(a.portions.find((p) => p.defaut).g), q?.syn || a.synonymes.join(', ')]; }), ...K.AJOUTS], pris = new Set([...liste0.map((c) => c[0]), ...Object.keys(K.REMPLACE).map(Number)]);
+for (const c of liste0) fiche(c[0]);
 // Les anciens raccourcis que l'expert ne couvre pas servent encore à la recherche. Ils restent, après les siens.
-ecrire('courants.json', { note: 'Raccourcis vers des codes du FCÉN : code, nom court, portion de départ en grammes, synonymes. Les valeurs viennent toutes de foods.json.', aliments: [...al.aliments.map((a) => [a.fcen.code, a.nom, Math.round(a.portions.find((p) => p.defaut).g), a.synonymes.join(', ')]), ...vieux.filter((c) => !pris.has(c[0])).map((c) => c.slice(0, 4))] });
+ecrire('courants.json', { note: 'Raccourcis vers des codes du FCÉN : code, nom court, portion de départ en grammes, synonymes. Les valeurs viennent toutes de foods.json. Écrit par tools/build-savoir.mjs.', notes: K.NOTES, aliments: [...liste0, ...vieux.filter((c) => !pris.has(c[0]) && !K.RETIRES[c[0]])].filter((c) => !K.RETIRES[c[0]]).map(([c, n, g, s]) => { const y = [K.SYNONYMES[c] && !(s || '').includes(K.SYNONYMES[c]) ? K.SYNONYMES[c] : '', s].filter(Boolean).join(', '); return y ? [c, n, g, y] : [c, n, g]; }) });
 
 /* ---------- Sources ---------- */
 const src = (o) => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, [s.titre, s.url, s.extrait_retenu || s.appui]])), LIB = { securite: 'Sécurité', programme: 'Choix du programme', volume: 'Volume', intensite: 'Effort et repos', progression: 'Progression', recuperation: 'Récupération', cardio: 'Cardio', sport: 'Sport', articulations: 'Articulations', depense: 'Dépense', calories: 'Calories', proteines: 'Protéines', lipides: 'Lipides', glucides: 'Glucides', fibres: 'Fibres', hydratation: 'Hydratation', moment: 'Moment des repas', adaptatif: 'Ajustement', supplements: 'Suppléments', affichage: 'Affichage' };
 const liste = (l, k) => l.map((r) => ({ id: r.id, th: LIB[r.theme] || r.theme, m: r.message || r.note || '', c: r.confiance, s: r[k] || [] }));
-ecrire('sources.json', { niveaux: rn.niveaux_confiance, entrainement: { regles: liste(re.regles, 'source'), sources: src(re.sources) }, nutrition: { regles: liste(rn.regles, 'sources'), sources: src(rn.sources) } });
+ecrire('sources.json', { niveaux: rn.niveaux_confiance, entrainement: { regles: liste(re.regles, 'source'), sources: src(re.sources) }, nutrition: { regles: liste(rn.regles, 'sources'), sources: src(rn.sources) }, aliments: { ...K.journal((c) => fiche(c)[1]), cuisson: SECURITE } });

@@ -125,6 +125,30 @@ Série en plus du côté faible et médaille « Des deux côtés » (il faudrait
 | Le poids visé ne change pas la cible de calories | La ligne montre, la cible se règle ailleurs | Lier les deux |
 | Rappel de pesée dans l'app seulement | Une vraie notification demande un serveur | |
 
+## Cible, idées de repas, aliments et recettes
+
+| Choix | Raison | Autre option |
+|---|---|---|
+| L'ajustement automatique s'arrête seulement si l'énergie ou les glucides sont fixés à la main. Protéines, lipides et fibres le laissent travailler | Il déplace l'énergie, puis les glucides. Avant, une cible de fibres suffisait à l'arrêter sans un mot | S'arrêter à toute modification |
+| Protéines et lipides fixés qui dépassent à eux seuls l'énergie : il s'arrête aussi | Une nouvelle cible ne changerait rien, et reviendrait tous les 14 jours | |
+| « Relancer l'ajustement » repart de la cible calculée et garde protéines, lipides et fibres. L'écran annonce la cible avant le toucher, et « Annuler » revient en arrière | Aucune surprise | Repartir de la valeur fixée à la main |
+| Une cible à la main d'avant cette version reste telle quelle | La personne l'a choisie. L'écran dit maintenant ce qu'elle arrête | Relancer d'office |
+| « Avant l'effort » ne change que les collations | Un souper de gym devenait un bagel, et une journée de sport finissait sous 70 % de la cible | Demander l'heure du sport |
+| Passé 760 kcal et 50 g de protéines, ce qui reste ne départage plus les repas | Le même gros plat sortait en premier tous les jours d'effort | |
+| Un repas mangé depuis 5 jours passe après les autres, et un petit tirage change chaque jour | Ne pas montrer toujours les mêmes | Tirage complet au hasard |
+| Les favoris n'entrent pas dans les idées si la personne a des aliments à éviter | Leurs allergènes sont inconnus | Les montrer avec un avertissement |
+| Un plat de plus d'une heure sort au souper seulement s'il reste le temps de le cuire | Une palette de 4 h 15 à 17 h ne sert à rien | |
+| Portion fausse : corrigée si les autres portions du même aliment donnent la réponse, sinon retirée | Ne rien inventer. Il reste toujours les grammes | Chercher chaque poids ailleurs |
+| Énergie qui ne va pas avec les macros, sans raison connue (13 aliments) : rien n'est changé, l'app le dit dans la portion | On ne sait pas quel chiffre est faux | Recalculer l'énergie |
+| 250 ml de flocons d'avoine = 90 g | Étiquettes vendues au Canada : 1/3 tasse = 30 g. Le FCÉN donne de 100 à 111 g selon la marque | 100 g |
+| « Cru », « Sec » et « Cuit » écrits à côté du poids, sans couleur nouvelle | Peser cru et noter cuit faussait de 30 à 50 % | Deux boutons qui passent d'une fiche à l'autre |
+| Une recette s'ajoute en une seule ligne du journal, en portions | Seize ingrédients par repas rendraient le journal illisible | Une ligne par ingrédient |
+| Une recette déjà notée garde ses chiffres, même si la fiche change | Le passé ne bouge pas | |
+| Ingrédients affichés pour le plat complet; le choix ½ à 2 règle ce que l'on mange | Ce sont deux questions différentes | Multiplier aussi la recette |
+| Palette : calculée sans le gras, avec l'écart écrit (environ 100 kcal par portion) | Calculé avec les deux fiches du FCÉN, maigre et maigre avec gras | Calculer avec le gras |
+| Recettes composées et calculées, mais jamais cuisinées | Temps, sel et texture restent à confirmer aux fourneaux | |
+| Poisson à 70 °C | Affiche de Santé Canada. Un guide pour les 60 ans et plus dit 74 °C. Lu par extraits | 74 °C |
+
 ## Copie dans Google Drive
 
 | Choix | Raison | Autre option |
