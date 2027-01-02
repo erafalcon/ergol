@@ -11,7 +11,7 @@ export function etatAliment(off, grp) {
   const n = plat(off || ''); if (!(SE_CUIT.has(grp) || (grp === 8 && /chaude/.test(n)) || (grp === 1 && /^oeuf/.test(n)))) return null; 
   if (grp === 11 && /^(concombre|laitue|radis|roquette|cresson|endive|luzerne)/.test(n) || grp === 16 && /^(tofu|arachide|beurre|soya, (isolat|sauce|concentre|farine))/.test(n)) return null; // mangés tels quels, ou « préparé » veut dire fabriqué
   if (CRU.test(n)) return 'cru'; if (grp === 7 || grp === 10 && /^porc, sale/.test(n)) return CUIT.test(n) ? 'cuit' : null;
-  const grain = grp === 16 || grp === 20 || grp === 8; if (grain && SEC.test(n) && !/\b(cuit|bouilli)/.test(n)) return 'sec'; return CUIT.test(n.replace(/pret a (cuire|frire)/g, '')) ? 'cuit' : null;
+  const grain = grp === 16 || grp === 20 || grp === 8; if (grain && SEC.test(n.replace(/\b(?:rotie?s?|grillee?s?) a sec\b/g, '')) && !/\b(cuit|bouilli)/.test(n)) return 'sec'; return CUIT.test(n.replace(/pret a (cuire|frire)/g, '')) ? 'cuit' : null;
 }
 export const ETATS = { cru: ['Cru', 'Pèse-le cru, avant la cuisson.'], sec: ['Sec', 'Pèse-le sec, avant la cuisson.'], cuit: ['Cuit', 'Pèse-le cuit, prêt à manger.'] };
 let X = [];
@@ -28,7 +28,7 @@ export function chercher(q, perso = [], max = 40) {
       for (const y of [m, ...(SYN[m] || [])]) { let v = 0; if (y.includes(' ')) v = x.tout.includes(y) ? 9 : 0; else { const r = racine(y), i = x.mn.findIndex((w) => w.startsWith(r)); if (i >= 0) v = 10 + (x.mn[i] === r ? 6 : 0) + (i === 0 ? 8 : 0); else if (x.mo.some((w) => w.startsWith(r))) v = 5; } if (y !== m) v *= 0.8; if (v > mieux) mieux = v; }
       if (!mieux) { s = -1; break; } s += mieux;
     }
-    if (s > 0) res.push([s + (x.a.courant ? 14 : 0) + (x.a.id.startsWith('fcen') ? 0 : 16) - Math.min(8, x.l / 14) - (RARE.test(x.mn.join(' ')) && !RARE.test(t.join(' ')) ? 9 : 0), x.a]);
+    if (s > 0) res.push([s + (x.a.courant ? 14 : 0) + (x.a.id.startsWith('fcen') ? 0 : 16) - Math.min(8, x.l / 14) - (RARE.test(x.mn.join(' ')) && !RARE.test(t.join(' ')) ? 9 : 0) - (x.a.etat === 'sec' && x.a.grp !== 8 && !SEC.test(t.join(' ')) && !CRU.test(t.join(' ')) ? 24 : 0), x.a]); // « riz » : le riz cuit d'abord. Noter du cuit sur la fiche sèche triplerait les calories. Le gruau, lui, se mesure sec
   }
   return res.sort((a, b) => b[0] - a[0]).slice(0, max).map((r) => r[1]);
 }

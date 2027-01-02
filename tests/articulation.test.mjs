@@ -79,3 +79,8 @@ test('Sans articulation cochée, une douleur notée suffit pour afficher la cons
 test('Ajouter du volume n’est jamais proposé pour une articulation à ménager', async () => {
   for (const mal of [false, true]) { await debut({ objectif: 'maintien' }); for (let i = 0; i < 9; i++) { const d = T.plus('2025-11-10', 7 * i), t0 = +new Date(`${d}T17:00:00`); await st.mettre('seances', { id: d, d, t0, t1: t0 + 36e5, type: 'muscu', nom: 'HA', c: 'HA', douleur: mal && i === 8 ? [{ a: 'epaule-d', n: 7, x: L }] : [], exos: [{ x: X, n: 3, a: 8, b: 12, cible: 2, s: [1, 2, 3].map((k) => ({ kg: 45, r: 9, t: t0 + k })) }] }); } await le('2026-01-07'); assert.equal(!!un('volume'), !mal); }
 });
+test('Une planche un jour de jambes ne compte pas comme séance calme pour l’épaule; le haut du corps, oui', async () => {
+  await debut(); await seance('2026-01-05', 'HA', grave); await seance('2026-01-09', 'BB'); const b = S.seances.at(-1); assert.ok(b.exos.some((q) => q.s.length && E.sollicite(D.exo[q.x], 'epaule', D)), 'le jour de jambes touche l’épaule dans les données'); assert.equal(E.gardes(S.seances, D).epaule.etape, 0);
+  await seance('2026-01-12', 'HA'); assert.equal(E.gardes(S.seances, D).epaule.etape, 1); for (const id of ['haussement_epaules', 'marche_fermier']) assert.ok(E.sollicite(D.exo[id], 'epaule', D), id);
+});
+test('Une horloge reculée n’efface pas la protection', async () => { await debut(); await seance('2026-01-05', 'HA', grave); assert.ok(E.gardes(S.seances, D, '2026-01-04').epaule); });

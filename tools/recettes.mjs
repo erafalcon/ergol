@@ -98,13 +98,13 @@ export const RECETTES = [
     truc: 'L’avoine grillée et le sel : ça goûte le biscuit, pas la barre santé.', conservation: 'Frigo 2 semaines, congélateur 3 mois.',
   },
   {
-    id: 'frappe_moka', nom: 'Frappé moka-banane', r: 'col', portions: 1, part: '1 grand verre', min: 4, actif: 4, quand: 'Dans l’heure ou deux après la séance', tags: ['vege', 'rapide', 'riche_en_proteines', 'apres_sport'], allergenes: ['ble', 'lait'],
+    id: 'frappe_moka', nom: 'Frappé moka-banane', r: 'col', portions: 1, part: '1 grand verre', min: 4, actif: 4, quand: 'Dans l’heure ou deux après la séance', tags: ['vege', 'rapide', 'riche_en_proteines', 'apres_sport'], allergenes: ['ble', 'lait'], peut: ['soya'],
     ingredients: [[63, 300, '290 ml', 'lait 1 %'], [7231, 30, '1 mesure', 'poudre de protéines, vanille ou chocolat'], [1704, 118, '1', 'banane mûre, congelée en morceaux'], [1464, 20, '30 ml, 2 c. à soupe', 'flocons d’avoine'], [2873, 100, '100 ml', 'café froid, décaféiné le soir'], [4223, 5, '15 ml, 1 c. à soupe', 'cacao']],
     etapes: ['Verse le lait et le café dans le mélangeur, puis ajoute le reste.', 'Mélange 45 secondes, à pleine puissance.'],
     truc: 'La banane congelée remplace la glace : épais comme un lait frappé, jamais dilué.', conservation: 'Bois-le tout de suite, ou garde-le 24 heures au frigo dans un contenant fermé. Brasse avant.',
   },
   {
-    id: 'palette_braisee', nom: 'Palette de bœuf braisée, purée à l’ail', r: 'din', portions: 8, min: 255, actif: 35, quand: 'Pour recevoir : 35 minutes de travail, le four fait le reste', tags: ['riche_en_proteines', 'apres_sport'], allergenes: ['ble', 'lait', 'moutarde', 'sulfites'], attention: 'Les sulfites viennent du vin.',
+    id: 'palette_braisee', nom: 'Palette de bœuf braisée, purée à l’ail', r: 'din', portions: 8, min: 255, actif: 35, quand: 'Pour recevoir : 35 minutes de travail, le four fait le reste', tags: ['riche_en_proteines', 'apres_sport'], allergenes: ['ble', 'lait', 'moutarde', 'sulfites'], peut: ['soya'], attention: 'Les sulfites viennent du vin.',
     gras: { code: 5945, texte: 'Calculé avec une viande bien dégraissée. Si tu laisses le gras, compte environ {n} kcal de plus par portion.' },
     ingredients: [
       [5946, 1800, '4 lb une fois le gras retiré. Achète-le un peu plus gros', 'rôti de palette désossé'], [214, 15, '12 ml, 2 ½ c. à thé', 'sel'], [451, 14, '15 ml, 1 c. à soupe', 'huile de canola'], [2401, 330, '3', 'oignons, en quartiers'], [2380, 700, '8 à 10', 'carottes, en gros tronçons'], [2399, 450, '2 barquettes', 'champignons'], [2394, 24, '1 bulbe', 'ail'], [6579, 70, '60 ml, ¼ tasse', 'pâte de tomate'],

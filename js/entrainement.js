@@ -140,18 +140,20 @@ function chargeApres(mal, der, x, u, perso) {
    Étape 0, rien de calme depuis : séance allégée. Étape 1, une séance calme : des séries reviennent, pas la charge. Étape 2, calme : la charge remonte, sans dépasser celle d'avant pendant 28 jours. */
 export const GARDE = { jours: 28, calmes: 2, etapes: [{ series: 0.5, rir: 2 }, { series: 0.67, rir: 1 }] };
 const art = (k) => k.split('-')[0];
+// Une planche ou un relevé de genoux un jour de jambes ne dit rien d'une épaule : pour le haut du corps, seul un exercice du haut compte comme calme.
+const HAUT = new Set(['epaule', 'coude', 'poignet']);
 // L'articulation nommée dans la question du lendemain.
 export const questionDouleur = (s) => (s.douleur || []).filter(forte).sort((a, b) => b.n - a.n)[0] || null;
 export const sollicite = (X, k, D) => !!X?.zones_sollicitees?.includes(D.regles.articulations.find((a) => a.id === k)?.zone);
 export function gardes(seances, D, auj = cle()) {
-  const G = {}, L = seances.filter((s) => s.type === 'muscu' && s.d <= auj), finie = (g, d) => d >= g.jusque && g.etape >= GARDE.calmes; if (!L.some((s) => s.douleur?.length || s.lendemain === 'pire')) return G;
+  const G = {}, L = seances.filter((s) => s.type === 'muscu'), finie = (g, d) => d >= g.jusque && g.etape >= GARDE.calmes; if (!L.some((s) => s.douleur?.length || s.lendemain === 'pire')) return G;
   for (const s of L.sort((a, b) => a.t0 - b.t0)) {
     const mal = (s.douleur || []).filter(forte), pire = s.lendemain === 'pire' ? questionDouleur(s)?.a || 'epaule' : null; // sans douleur notée, la question ne porte que sur l'épaule en déblocage
     for (const k of new Set([...Object.keys(G), ...mal.map((q) => art(q.a)), ...(pire ? [art(pire)] : [])])) {
       const E = mal.filter((q) => art(q.a) === k), P = !!pire && art(pire) === k; if (G[k] && finie(G[k], s.d)) delete G[k];
       if (P || E.some((q) => q.n >= 5 || q.signal)) { const de = P ? s.lendemainLe || plus(s.d, 1) : s.d, pis = E.sort((a, b) => !!b.signal - !!a.signal || b.n - a.n)[0]; G[k] = { k, a: pis?.a || pire, n: Math.max(0, ...E.map((q) => q.n)), signal: E.find((q) => q.signal)?.signal || null, pire: P, de, jusque: plus(de, GARDE.jours), t: s.t0, etape: 0 }; }
       else if (G[k] && E.length) G[k].etape = 0;
-      else if (G[k] && (s.exos || []).some((f) => f.s.length && !f.ech && sollicite(D.exo[f.x], k, D))) G[k].etape = Math.min(GARDE.calmes, G[k].etape + 1);
+      else if (G[k] && (s.exos || []).some((f) => f.s.length && !f.ech && sollicite(D.exo[f.x], k, D) && (!HAUT.has(k) || D.exo[f.x].region === 'haut'))) G[k].etape = Math.min(GARDE.calmes, G[k].etape + 1);
     }
   }
   for (const k in G) if (finie(G[k], auj)) delete G[k]; return G;
@@ -183,7 +185,7 @@ export function progression(x, q, seances, { u = 'lb', pasPerso, R, abs, bloque,
   if (garde) {
     const av = T.filter((h) => h.t <= garde.t).at(-1), ref = av && poidsTravail(av.f.s).kg, apres = der.t > garde.t, aide = mode === 'assistance', facile = aide ? Math.max : Math.min;
     if (garde.etape < GARDE.calmes || !apres) { let k = w.kg; if (mode === 'charge' || aide) { if (av) { const m = poidsMoins(ref, x, u, pasPerso); k = apres ? facile(k, m) : m; } const c = rec && mode === 'charge' && R?.absence[rec.niveau]?.charge; if (c) k = Math.min(k, arr(ch * c)); } return { kg: k, r: q.a, ton: 'menage', regle: 'articulation' }; }
-    const o = progression(x, q, seances, { u, pasPerso, R, abs, bloque }); if (av && (mode === 'charge' || aide) && garde.plafond && (aide ? o.kg < ref - 0.01 : o.kg > ref + 0.01)) return { kg: ref, r: Math.max(q.a, Math.min(q.b, ...w.l.map((s) => s.r))), ton: 'garde', regle: 'articulation_plafond' }; return o;
+    const o = progression(x, q, seances, { u, pasPerso, R, abs, bloque: bloque || (garde.plafond && (!av || !(mode === 'charge' || aide))) }); if (av && (mode === 'charge' || aide) && garde.plafond && (aide ? o.kg < ref - 0.01 : o.kg > ref + 0.01)) return { kg: ref, r: Math.max(q.a, Math.min(q.b, ...w.l.map((s) => s.r))), ton: 'garde', regle: 'articulation_plafond' }; return o;
   }
   const base = (o) => { if (rec && (mode === 'charge') && R?.absence[rec.niveau]?.charge) return { kg: arr(ch * R.absence[rec.niveau].charge), r: q.a, ton: 'reprise', regle: rec.niveau === 'moyen' ? 'absence_2_sem' : 'absence_4_sem' }; return o; };
   const assez = w.l.length >= Math.min(f.n || 2, 2) && f.s.length >= (f.n || 2), rs = w.l.map((s) => s.r), mn = Math.min(...rs);
