@@ -41,14 +41,19 @@ export function cibles(P, kg, R, cal = {}) {
    L’énergie ne passe jamais sous le minimum, ni sous l’entretien si le poids est déjà insuffisant. Le total des macros vaut toujours l’énergie :
    les glucides cèdent la place, ou les lipides quand ce sont les glucides qu’on a fixés. */
 export function manuelle(c, m, R, pause) {
-  if (!m || c.sans) return c; const min = c.drapeaux.includes('poids_insuffisant') ? Math.max(c.plancher, c.entretien) : c.plancher, prot = Math.min(m.prot ?? c.prot, 600), moins = 4 * prot, lipDe = (k, g) => Math.max(c.lipMin, Math.round((k - moins - 4 * g) / 9)), gluDe = (k, l) => Math.max(0, ar((k - moins - 9 * l) / 4, 5));
+  if (!m || c.sans || !Object.values(m).some(Boolean)) return c; const min = c.drapeaux.includes('poids_insuffisant') ? Math.max(c.plancher, c.entretien) : c.plancher, prot = Math.min(m.prot ?? c.prot, 600), moins = 4 * prot, lipDe = (k, g) => Math.max(c.lipMin, Math.round((k - moins - 4 * g) / 9)), gluDe = (k, l) => Math.max(0, ar((k - moins - 9 * l) / 4, 5));
   // Un zéro de trop au pavé ne donne pas une cible absurde.
   const mG = m.glu == null ? null : Math.min(m.glu, 1000), mL = m.lip == null ? null : Math.min(m.lip, 350);
   let kcal = m.kcal && !pause ? Math.max(Math.min(m.kcal, 8000), min) : c.kcal, glu, lip; if (mG != null && mL != null && !m.kcal && !pause) kcal = Math.max(min, moins + 4 * mG + 9 * mL);
   if (mG != null) { glu = mG; lip = lipDe(kcal, glu); } else { lip = mL ?? c.lip; glu = gluDe(kcal, lip); }
-  const som = moins + 4 * glu + 9 * lip; if (som > kcal + 25) kcal = ar(som, 10);
-  return { ...c, kcal, prot, glu, lip, ...(m.fib ? { fib: m.fib } : {}), ...(m.prot ? { protMin: prot * 0.95 } : {}), deficit: Math.round(c.entretien - kcal), manuel: true, min, basse: m.kcal && m.kcal < min ? m.kcal : null };
+  const som = moins + 4 * glu + 9 * lip, force = som > kcal + 25; if (force) kcal = ar(som, 10);
+  return { ...c, kcal, prot, glu, lip, ...(m.fib ? { fib: m.fib } : {}), ...(m.prot ? { protMin: prot * 0.95 } : {}), deficit: Math.round(c.entretien - kcal), manuel: true, min, ...(force ? { force } : {}), basse: m.kcal && m.kcal < min ? m.kcal : null };
 }
+// L'ajustement automatique déplace l'énergie, puis les glucides. Il s'arrête donc seulement si l'un des deux est fixé à la main,
+// ou si les protéines et les lipides fixés dépassent à eux seuls l'énergie (force). Protéines, lipides et fibres seuls le laissent travailler.
+export const energieFixee = (m, c) => !!(m && (m.kcal || m.glu || c?.force));
+// Ce qui reste des choix à la main une fois l'ajustement relancé : le plus possible. c : les cibles calculées.
+export function relancer(m, c, R, pause) { const r = { ...m }; for (const k of ['kcal', 'glu', 'lip', 'prot']) { if (k === 'kcal' || k === 'glu' || energieFixee(r, manuelle(c, r, R, pause))) delete r[k]; } return Object.values(r).some(Boolean) ? r : null; }
 // Glucides d'une journée, remontés au besoin pour que l'énergie tienne le minimum.
 const auMoins = (c, glu) => { const min = c.glu - (c.kcal - c.plancher) / 4; return glu >= min - 1e-9 ? glu : Math.ceil(min / 5 - 1e-9) * 5; };
 // Ce que la semaine aura de plus ou de moins que prévu, en kcal. Des journées déjà fixées ne se remboursent pas.
@@ -112,10 +117,25 @@ export function recomposition({ poids, taille, force, forceAvant, auj, peau }, R
   return { rythme: r, stable, taille: dt, tailleOk: taOk, force: force?.v ?? null, forceOk: foOk, verdict: !stable ? null : taOk && foOk ? 'oui' : taOk || foOk ? 'probable' : 'indetermine' };
 }
 /* ---------- Repas suggérés ---------- */
-// x : { reste: [kcal, prot, glu, lip], r: 'dej'|'din'|'sou'|'col', moment: 'avant'|'apres'|null, evites, vege, repasRestants }
+// x : { reste: [kcal, prot, glu, lip], r: 'dej'|'din'|'sou'|'col', moment: 'avant'|'apres'|null, evites, vege, repasRestants,
+//       jour (change le tirage), recents: { id: jours écoulés }, minutes (temps pour cuisiner), vus: idées déjà montrées }
+// « Avant l'effort » ne vaut que pour une collation : au déjeuner, au dîner et au souper, on propose un vrai repas.
+const hasard = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+export const modeIdees = (moment, r) => (moment === 'avant' && r !== 'col' ? null : moment);
 export function suggerer(L, x, max = 3) {
-  const part = x.r === 'col' ? 0.18 : 1 / Math.max(1, x.repasRestants || 2), k = Math.max(150, x.reste[0] * part), p = Math.max(0, x.reste[1] * part), type = x.r === 'sou' ? 'din' : x.r;
-  return L.filter((m) => (m.r === type || (x.moment === 'avant' && m.tags.includes('avant_sport'))) && !m.allergenes.some((a) => (x.evites || []).includes(a)) && (!x.vege || m.tags.includes('vege'))).map((m) => { let s = -Math.abs(m.t[0] - k) / 90 - Math.max(0, p - m.t[1]) / 6; if (m.t[0] > Math.max(200, x.reste[0] + 80)) s -= 6; if (x.moment === 'avant') s += m.tags.includes('avant_sport') ? 8 : -6; if (x.moment === 'apres') s += m.tags.includes('apres_sport') ? 5 : -2; if (x.fibres && m.tags.includes('riche_en_fibres')) s += 1.5; if (m.min <= 10) s += 0.6; return { m, s }; }).sort((a, b) => b.s - a.s).slice(0, max).map((q) => q.m);
+  const part = x.r === 'col' ? 0.18 : 1 / Math.max(1, x.repasRestants || 2), k = Math.max(150, x.reste[0] * part), p = Math.max(0, x.reste[1] * part), type = x.r === 'sou' ? 'din' : x.r, mo = modeIdees(x.moment, x.r), vus = new Set(x.vus || []);
+  // Passé une grosse assiette, le reste ne départage plus : sinon le même plat sort toujours en premier les jours d'effort.
+  const [kv, pv] = x.r === 'col' ? [k, p] : [Math.min(k, 760), Math.min(p, 50)];
+  const permis = (m) => (m.r === type || (mo === 'avant' && m.tags.includes('avant_sport'))) && ![...m.allergenes, ...(m.peut || [])].some((a) => (x.evites || []).includes(a)) && (!x.vege || m.tags.includes('vege')) && !(x.minutes && m.min > x.minutes) && !vus.has(m.id);
+  const note = (m) => {
+    let s = -Math.abs(m.t[0] - kv) / 90 - Math.max(0, pv - m.t[1]) / 6; if (m.t[0] > Math.max(200, x.reste[0] + 80)) s -= 6; if (mo === 'avant') s += m.tags.includes('avant_sport') ? 8 : -6; if (mo === 'apres') s += m.tags.includes('apres_sport') ? 5 : -2; if (x.fibres && m.tags.includes('riche_en_fibres')) s += 1.5; if (m.min <= 10) s += 0.6;
+    const d = x.recents?.[m.id]; if (d != null) s -= d <= 2 ? 3 : d <= 5 ? 1.5 : 0; return s + (x.jour ? 2.6 * hasard(m.id + x.jour) : 0);
+  };
+  const T = L.filter(permis).map((m) => ({ m, s: note(m) })).sort((a, b) => b.s - a.s).map((q) => q.m), choix = [], groupes = new Set();
+  // D'abord des protéines différentes, puis les meilleures qui restent.
+  for (const m of T) if (choix.length < max && !(m.pr && groupes.has(m.pr))) { choix.push(m); groupes.add(m.pr); }
+  for (const m of T) if (choix.length < max && !choix.includes(m)) choix.push(m);
+  return choix;
 }
 // Mode sans chiffres : trois habitudes, aucune valeur.
 export function habitudes(entrees) { const R = {}; for (const e of entrees) { const o = (R[e.r] ||= [0, 0]); o[0] += ((e.p[1] || 0) * e.g) / 100; o[1] += ((e.p[4] || 0) * e.g) / 100; } const l = Object.values(R); return { repas: l.length, proteines: l.filter((o) => o[0] >= 15).length, vegetaux: l.filter((o) => o[1] >= 2).length }; }

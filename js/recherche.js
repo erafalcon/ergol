@@ -4,9 +4,19 @@ const racine = (m) => (m.length > 4 ? m.replace(/(aux|eaux|es|e|s|x)$/, '') : m.
 const SYN = { patate: ['pomme de terre'], patates: ['pomme de terre'], yaourt: ['yogourt'], whey: ['lactoserum'], steak: ['bifteck'], avoine: ['gruau'], hambourgeois: ['hache'], peanut: ['arachide'], pinotte: ['arachide'], pinottes: ['arachide'], liqueur: ['gazeuses'], shake: ['frappe'], toast: ['pain'], toasts: ['pain'], roties: ['pain'], hummus: ['houmous'], humus: ['houmous'], hoummos: ['houmous'], fromage: ['cheddar', 'mozzarella'], poisson: ['saumon', 'tilapia', 'thon'] };
 const VIDES = new Set(['de', 'du', 'la', 'le', 'les', 'des', 'et', 'au', 'aux', 'a', 'l', 'd', 'en']);
 const RARE = /\b(abat|foie|pied|coeur|gesier|cou|cervelle|deshydrat|bebe|farine|feuill)/; // rarement ce qu'on cherche
+/* Cru, sec ou cuit : le poids et les macros pour 100 g changent beaucoup à la cuisson. Lu dans le nom officiel, seulement pour ce qui se cuit :
+   viandes, volailles, poissons, œufs, légumes, légumineuses, grains, pâtes et céréales chaudes. */
+const SE_CUIT = new Set([5, 7, 10, 11, 13, 15, 16, 17, 20]), CRU = /\b(crue?s?|non (cuite?s?|chauffee?s?|preparee?s?))\b/, CUIT = /\b(cuite?s?|rotie?s?|grillee?s?|bouillie?s?|braisee?s?|sautee*s?|pochee?s?|mijotee?s?|frite?s?|rissolee?s?|etuvee|preparee?s?|rechauffee?s?|a la vapeur)\b/, SEC = /\b(secs?|seches?)\b/;
+export function etatAliment(off, grp) {
+  const n = plat(off || ''); if (!(SE_CUIT.has(grp) || (grp === 8 && /chaude/.test(n)) || (grp === 1 && /^oeuf/.test(n)))) return null; 
+  if (grp === 11 && /^(concombre|laitue|radis|roquette|cresson|endive|luzerne)/.test(n) || grp === 16 && /^(tofu|arachide|beurre|soya, (isolat|sauce|concentre|farine))/.test(n)) return null; // mangés tels quels, ou « préparé » veut dire fabriqué
+  if (CRU.test(n)) return 'cru'; if (grp === 7 || grp === 10 && /^porc, sale/.test(n)) return CUIT.test(n) ? 'cuit' : null;
+  const grain = grp === 16 || grp === 20 || grp === 8; if (grain && SEC.test(n) && !/\b(cuit|bouilli)/.test(n)) return 'sec'; return CUIT.test(n.replace(/pret a (cuire|frire)/g, '')) ? 'cuit' : null;
+}
+export const ETATS = { cru: ['Cru', 'Pèse-le cru, avant la cuisson.'], sec: ['Sec', 'Pèse-le sec, avant la cuisson.'], cuit: ['Cuit', 'Pèse-le cuit, prêt à manger.'] };
 let X = [];
 const mots = (s) => s.split(/[ ,]+/).filter(Boolean).map(racine);
-const prep = (a) => { const n = plat(a.n), o = plat(`${a.off || ''} ${a.alias || ''}`); return { a, tout: `${n} ${o}`, mn: mots(n), mo: mots(o), l: n.length }; };
+const prep = (a) => { const n = plat(a.n), o = plat(`${a.off || ''} ${a.alias || ''} ${a.etat || ''}`); return { a, tout: `${n} ${o}`, mn: mots(n), mo: mots(o), l: n.length }; };
 export const indexer = (l) => { X = l.map(prep); };
 export function chercher(q, perso = [], max = 40) {
   const t = plat(q).split(/[ ,]+/).filter((m) => m && !VIDES.has(m)); if (!t.length) return [];

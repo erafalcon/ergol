@@ -6,6 +6,7 @@ import * as E from './entrainement.js';
 import * as N from './nutrition.js';
 import * as M from './motivation.js';
 import { conseils } from './coach.js';
+import { etatAliment } from './recherche.js';
 import { migrerProfil, migrerV3, soigner, creditNiveau } from './migration.js';
 import { LOTS, exporter } from './sauvegarde.js';
 import { apresRestauration } from './drive.js';
@@ -21,8 +22,8 @@ const REGLAGES = { poids: 'lb', longueur: 'po', son: true, vibration: true, mouv
 const lireJson = async (f) => { const r = await fetch(`data/${f}.json`); if (!r.ok) throw new Error(f); return r.json(); };
 
 export async function chargerDonnees() {
-  const [ex, pr, re, co, rp, mu] = await Promise.all(['exercices', 'programmes', 'regles', 'courants', 'repas-modeles', 'muscles'].map(lireJson));
-  Object.assign(D, { exercices: ex.exercices, cardio: ex.cardios, sports: ex.sports, programmes: pr.programmes, listes: pr.listes, duree: pr.duree, echSport: pr.echauffement_sport, ensembles: ex.ensembles, sportMuscles: mu.sport, muscles: mu.muscles, nomMuscle: Object.fromEntries([...mu.muscles, ...mu.compteurs_non_visibles].map((m) => [m.id, m.nom])), regles: re, messages: { ...re.messages, ...E.MESSAGES }, courants: co.aliments, modeles: rp.repas });
+  const [ex, pr, re, co, rp, mu, rc] = await Promise.all(['exercices', 'programmes', 'regles', 'courants', 'repas-modeles', 'muscles', 'recettes'].map(lireJson));
+  Object.assign(D, { exercices: ex.exercices, cardio: ex.cardios, sports: ex.sports, programmes: pr.programmes, listes: pr.listes, duree: pr.duree, echSport: pr.echauffement_sport, ensembles: ex.ensembles, sportMuscles: mu.sport, muscles: mu.muscles, nomMuscle: Object.fromEntries([...mu.muscles, ...mu.compteurs_non_visibles].map((m) => [m.id, m.nom])), regles: re, messages: { ...re.messages, ...E.MESSAGES }, courants: co.aliments, modeles: rp.repas, recettes: rc.recettes, notes: co.notes || {} });
   D.muscle = Object.fromEntries(D.muscles.map((m) => [m.id, m]));
   // Les exercices portent leur nom anglais partout. Le français reste cherchable.
   for (const x of D.exercices) { x.nom_fr = x.nom; x.nom = x.nom_en || x.nom; }
@@ -32,7 +33,7 @@ let foodsP;
 export const chargerAliments = () => (foodsP ||= lireJson('foods').then((j) => {
   const nom = new Map(D.courants.map(([c, n, g, syn]) => [c, [n, g, syn]]));
   D.groupes = j.groups; D.edition = j;
-  D.aliments = j.foods.map(([c, n, alias, grp, k, p, g, l, f, por]) => { const q = nom.get(c); return { id: `fcen:${c}`, n: q ? q[0] : n, off: n, alias: q?.[2] ? `${alias} ${q[2]}` : alias, grp, p: [k, p, g, l, f], por, g0: q ? q[1] : por[0]?.[1] || 100, courant: !!q }; });
+  D.aliments = j.foods.map(([c, n, alias, grp, k, p, g, l, f, por]) => { const q = nom.get(c); return { id: `fcen:${c}`, n: q ? q[0] : n, off: n, alias: q?.[2] ? `${alias} ${q[2]}` : alias, grp, p: [k, p, g, l, f], por, g0: q ? q[1] : por[0]?.[1] || 100, courant: !!q, etat: etatAliment(n, grp) }; });
   D.aliment = new Map(D.aliments.map((a) => [a.id, a]));
   return D.aliments;
 }).catch((e) => { foodsP = null; throw e; }));
@@ -179,9 +180,18 @@ export const totalJour = (d, sauf) => C.somme(S.entrees.filter((e) => e.d === d 
 export const tendancePoids = () => C.moyenneMobile(C.points(S.mesures, 'poids'));
 
 /* ---------- L'entraîneur ---------- */
+const suspendu = () => { const abs = E.absence(S.seances, cle(), RE()); return [S.profil.suspendu, abs && abs.niveau !== 'court' ? plus(abs.depuis, RN().eau_jours) : null].filter(Boolean).sort().at(-1); };
+// Où en est l'ajustement automatique de la cible, pour le dire à l'écran. La santé passe avant tout : rien à relancer.
+export function etatAjustement() {
+  const P = S.profil, c = mesCibles(); if (c.sans) return { etat: 'sans' }; if (N.bloquants(c.drapeaux).length) return { etat: 'sante' }; if (N.energieFixee(P.manuel, c)) { const m = N.relancer(P.manuel, c.calcule, RN(), !!P.pause); return { etat: 'arrete', kcal: N.manuelle(c.calcule, m, RN(), !!P.pause).kcal, garde: m }; } if (P.pause) return { etat: 'pause', a: P.pause.a };
+  const a = N.ajuster({ poids: C.points(S.mesures, 'poids'), tot: tot(), complets: complets(), auj: cle(), debut: P.depuis || cle(), c, entretien: P.cal?.entretien || c.calcule.entretien, deficit: (e) => e - N.cibles(profilCalc(), kgCalc(), RN(), { entretien: e }).kcal, dernier: P.cal?.d, suspendu: suspendu() }, RN());
+  return { etat: 'actif', dans: a.dans || 0, manque: a.manque || [], quoi: a.etat };
+}
+// Relance en un toucher. Les protéines, lipides et fibres choisis à la main restent, sauf s'ils fixaient eux-mêmes l'énergie.
+export const relancerAjustement = () => ecrireProfil((P) => { const m = N.relancer(P.manuel, mesCibles().calcule, RN(), !!P.pause), { manuel, ...r } = P; return m ? { ...r, manuel: m } : r; });
 export function avisCoach(nomArt) {
-  const P = S.profil, auj = cle(), c = mesCibles(), abs = E.absence(S.seances, auj, RE()), susp = [P.suspendu, abs && abs.niveau !== 'court' ? plus(abs.depuis, RN().eau_jours) : null].filter(Boolean).sort().at(-1), ent = P.cal?.entretien || c.calcule.entretien;
-  return conseils({ auj, P, D, W: semaine(), semaines: S.semaines, jours: S.jours, seances: S.seances, tot: tot(), complets: complets(), poids: C.points(S.mesures, 'poids'), taille: C.points(S.mesures, 'taille'), c, entretien: ent, defFn: (e) => e - N.cibles(profilCalc(), kgCalc(), RN(), { entretien: e }).kcal, cal: P.cal || {}, debut: P.depuis || auj, suspendu: susp, sansBaisse: (P.histo || []).some((h) => h.raison === 'rapide' && ecart(h.d, auj) < 28), manuel: !!P.manuel, sansCalories: sansCal(), nomArt, vu: (id) => (S.reglages.vus?.[id] || '') > auj });
+  const P = S.profil, auj = cle(), c = mesCibles(), susp = suspendu(), ent = P.cal?.entretien || c.calcule.entretien;
+  return conseils({ auj, P, D, W: semaine(), semaines: S.semaines, jours: S.jours, seances: S.seances, tot: tot(), complets: complets(), poids: C.points(S.mesures, 'poids'), taille: C.points(S.mesures, 'taille'), c, entretien: ent, defFn: (e) => e - N.cibles(profilCalc(), kgCalc(), RN(), { entretien: e }).kcal, cal: P.cal || {}, debut: P.depuis || auj, suspendu: susp, sansBaisse: (P.histo || []).some((h) => h.raison === 'rapide' && ecart(h.d, auj) < 28), energieFixee: N.energieFixee(P.manuel, c), sansCalories: sansCal(), nomArt, vu: (id) => (S.reglages.vus?.[id] || '') > auj });
 }
 export const plusTard = (id, n) => ecrireReglages((r) => ({ vus: { ...Object.fromEntries(Object.entries(r.vus || {}).filter(([, d]) => d > cle())), [id]: plus(cle(), +n) } }));
 export async function changerCible(kcal, raison, entretien) { const P = S.profil, de = mesCibles().kcal; const m = P.manuel && { ...P.manuel, ...(P.manuel.kcal ? { kcal: +kcal } : {}) }; if (m?.glu != null && m.lip != null) delete m.glu; await ecrireProfil({ ...P, ...(m ? { manuel: m } : {}), cal: { ...(P.cal || {}), kcal: +kcal, ...(entretien ? { entretien: +entretien } : {}), d: cle(), raison }, histo: [...(P.histo || []), { d: cle(), de, a: +kcal, raison }].slice(-20) }); }

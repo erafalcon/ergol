@@ -41,6 +41,12 @@ Contraste sur noir : gris1 au-dessus de 9:1, gris2 au-dessus de 6:1.
 ## Repas venus d'ailleurs
 `js/lecture.js` lit texte, CSV et JSON. Un nombre n'est pris que s'il est rattaché à un nutriment nommé; le reste demeure vide. Rien ne s'enregistre avant l'écran « Vérifie avant d'ajouter ». Champs d'une entrée : `tot` portion entière, `kc` énergie calculée, `est` estimation, `ph` photo, `ac` à compléter. Les styles sont dans `css/suivi.css`.
 
+## Recettes : `js/ecrans/recettes.js`, `css/recettes.css`
+La fiche se lit debout, à un mètre, les mains prises. Étapes en 19 px, numéros de 30 px, une étape entière se touche pour la cocher et pâlit. Trois raccourcis restent en haut : « Ta portion », « Ingrédients », « Étapes ». L'écran du téléphone reste allumé tant que la fiche est ouverte, si l'appareil le permet, et la fiche l'écrit. Grammes à gauche, alignés à droite; mesure de cuisine en gris dessous. Le bouton du bas ajoute la portion choisie. Aucune photo : on n'en a pas de vraies.
+- `ouvrirRecette(id, { r, d, part })` ajoute; `{ entree }` change une entrée. Une entrée : `f: 'rec:<id>'`, `tot: 1`, `g: 100` pour une portion, `p` les macros d'une portion. `enPortions(g)` écrit la quantité. Un repas modèle ou favori marque ses entrées avec `m`, pour faire tourner les idées.
+- `.etat-al` : « Cru » et « Sec » en blanc plein, « Cuit » en gris. Lu dans le nom officiel par `etatAliment()`.
+- `.ajust` : état de l'ajustement automatique. Carré bleu plein : actif. Carré vide et cadre : arrêté, avec le bouton pour relancer.
+
 ## Composants et états
 - `.b` action principale, `.b2` secondaire, `.lien` tertiaire. États : pressé (voir « Réaction au doigt »), focus (cadre intérieur), désactivé (gris, sans biseau clair), chargement (barre qui balaie).
 - `.ib` icône seule, 48 px. Icônes : grille de 24, trait de 1,5, bouts droits.
@@ -86,7 +92,7 @@ Coût : l'énergie n'est calculée que là où il y en a, le balayage du démarr
 Sept colonnes : la séance en haut, les glucides en barre et en grammes. Orange : gym ou sport. Gris : repos. Elle sert au démarrage, dans Séances et dans la fiche d'une journée. Sur l'accueil, rond = gym, carré = sport, losange gris = activité en plus, trait = repos.
 
 ## Données et règles
-- `data/` : produit par `node tools/build-savoir.mjs DOSSIER_ENTRAINEMENT DOSSIER_NUTRITION`. Ne pas modifier à la main. `programmes.json` : une ligne par exercice, colonnes nommées dans `colonnes`.
+- `data/` : produit par `node tools/build-foods.mjs FCEN.json data/foods.json`, puis `node tools/build-savoir.mjs DOSSIER_ENTRAINEMENT DOSSIER_NUTRITION`. Ne pas modifier à la main. Corrections, ajouts et synonymes des aliments : `tools/corrections.mjs`. Recettes : `tools/recettes.mjs`; les macros sont calculées. Les deux constructions les reprennent, et s'arrêtent si la source a changé. `programmes.json` : une ligne par exercice, colonnes nommées dans `colonnes`.
 - `js/entrainement.js`, `nutrition.js`, `motivation.js`, `coach.js` : règles pures. `js/gestes.js` : effet des boutons. `js/store.js` : état et liens. `js/sauvegarde.js` : contrôle des fichiers restaurés.
 - `gardes(seances, D, jour)` dans `js/entrainement.js` : les articulations à ménager, lues dans le journal. `GARDE` tient les nombres. `prescrire` rend `gardes` (la raison à écrire), et chaque exercice touché porte `garde`. Tests : `tests/articulation.test.mjs`.
 - `node tests/voir-simulation.mjs` montre 12 semaines pour huit personnes fictives. `tests/ecrans.mjs` : parcours dans un navigateur, à deux tailles de téléphone (Playwright requis, non livré).
