@@ -19,8 +19,8 @@
 .ligne-champ span small { display: block; font-size: var(--t1); color: var(--gris2); }
 
 /* ---------- Quantité : nombre, fractions, unité, équivalent en grammes ---------- */
-.qte output { transition: none; } .qte.mesure output { font-size: 50px; } .qte .fracs { display: none; margin-left: auto; align-self: center; gap: 4px; } .qte.mesure .fracs { display: flex; } .qte .fracs .puce { min-width: 42px; padding: 6px 2px; text-align: center; font-size: 19px; } .qte.mesure .fracs + .fav { margin-left: 0; }
-.unites-al { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .unites-al .puce { padding: 6px 1px; text-align: center; }
+.qte output { transition: none; } .qte.mesure output { font-size: 50px; } .qte .fracs { display: none; margin-left: auto; align-self: center; gap: 4px; } .qte.mesure .fracs { display: flex; } .qte .fracs .puce { min-width: 42px; padding: 6px 2px; text-align: center; font-size: 19px; } .qte.mesure .fracs + .fav { margin-left: 0; } .qte.mesure > small { display: none; }
+.unites-al { display: grid; grid-template-columns: repeat(6, minmax(36px, auto)); gap: 4px; } .unites-al .puce { padding: 6px 1px; text-align: center; }
 .egal { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); min-height: 26px; font-size: var(--t2); color: var(--gris1); } .egal .lien { min-height: 44px; margin: -10px 0; color: var(--blanc); } .egal .lien[hidden] { display: none; }
 .f-recette .modif, .retour-o, .peser .lien { min-height: 44px; } .egal .modif { white-space: nowrap; flex: none; } .egal [data-egal] { min-width: 0; } .peser .lien { margin: -8px 0 -8px auto; }
 /* Tout le pavé reste visible au-dessus du bouton : la source tient sur une ligne, les touches se partagent la place. */
