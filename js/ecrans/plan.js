@@ -8,6 +8,7 @@ import { retour, calme } from '../fx.js';
 import { Corps } from '../corps.js';
 import * as E from '../entrainement.js';
 import * as G from '../gestes.js';
+import { tonArt } from './bouger.js';
 import { OBJECTIFS, bloquants } from '../nutrition.js';
 export const SEXE = { h: 'Homme', f: 'Femme', n: 'Ne pas préciser' };
 export const QUOTIDIEN = [['assis', 'Assis presque tout le temps'], ['mixte', 'Assis et debout'], ['debout', 'Debout, beaucoup de pas'], ['physique', 'Travail physique']];
@@ -117,7 +118,7 @@ export async function pourquoi() {
   try { const { sourcesDe } = await import('./sources.js'); src = await sourcesDe(c.regles || []); f.maj(); } catch { /* hors ligne : le texte suffit */ }
 }
 const DIT = { cible: () => (sansCal() ? 'Plan ajusté' : `Cible : ${nb(mesCibles().kcal)} kcal`), alleger: () => (semaine()?.allege ? 'Semaine allégée. Tes calories ne changent pas.' : 'Allègement reporté d’une semaine'), placer: () => 'Séance déplacée', sauter: () => 'C’est noté. Rien à rattraper.', pause: () => 'Pause au maintien pour 10 jours', debloquer: (x) => `${D.exo[x].nom} : palier 1, on commence léger`, volume: () => 'Une série ajoutée', gueri: () => 'Bon retour. La première séance sera courte.', lever: () => 'Tes exercices sont de retour. La première séance est facile.' };
-for (const n of G.purs) agir({ [n]: async (r) => { const b = $('.ensuite [data-a]'); b?.closest('.ensuite').setAttribute('aria-busy', 'true'); let x; try { x = await G.executer(`${n}:${r}`); } finally { b?.closest('.ensuite')?.removeAttribute('aria-busy'); } retour('valide'); app.maj(); if (n === 'lendemain') avis(!x ? 'Noté' : x.palier ? `${D.exo[x.x].nom} recule d’un palier` : `Noté. ${D.exo[x.x].nom} repartira plus léger.`); else if (n === 'debloquer' && x === false) avis('Un seul exercice à la fois. Termine d’abord les paliers en cours.'); else if (DIT[n]) avis(DIT[n](r)); } });
+for (const n of G.purs) agir({ [n]: async (r) => { const b = $('.ensuite [data-a]'); b?.closest('.ensuite').setAttribute('aria-busy', 'true'); let x; try { x = await G.executer(`${n}:${r}`); } finally { b?.closest('.ensuite')?.removeAttribute('aria-busy'); } retour('valide'); app.maj(); if (n === 'lendemain') avis(!x ? 'Noté' : x.palier ? `${D.exo[x.x].nom} recule d’un palier` : `Noté. ${D.exo[x.x].nom} repartira plus léger, et on ménage ${tonArt(x.a)}.`); else if (n === 'debloquer' && x === false) avis(E.gardes(S.seances, D).epaule ? 'Ton épaule a réagi récemment. On attend avant de débloquer.' : 'Un seul exercice à la fois. Termine d’abord les paliers en cours.'); else if (DIT[n]) avis(DIT[n](r)); } });
 agir({
   journee, deplacer, pourquoi, 'refaire-plan': refairePlan,
   bonus: async (v) => { fermer(); await G.confirmerBonus(v === '1'); retour('valide'); app.maj(); avis(v === '1' ? 'Séance bonus ajoutée à ta semaine' : 'Bonus retiré'); },

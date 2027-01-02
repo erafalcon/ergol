@@ -68,6 +68,13 @@ L'accueil montre un seul conseil. `js/coach.js` les classe dans cet ordre, et un
 | Douleur notée pendant le repos | Elle vise l'exercice de la dernière série. Le nom est affiché et se change | C'est lui qui vient de faire mal |
 | Douleur de 3 ou 4 | La fois suivante : un pas et environ 15 % de moins. « Pire » le lendemain : encore un cran | L'expert dit « réduire » sans donner de chiffre |
 | Douleur de 5 ou plus, ou articulation instable | Un remplaçant qui épargne l'articulation. L'exercice revient, plus léger, après une séance de la même région sans douleur | L'expert ne dit pas quand il revient |
+| Après une douleur de 5 ou plus, un signe d'instabilité ou d'urgence, ou « Pire » le lendemain | Pendant 28 jours, aucun déblocage, aucune offre et aucun palier qui avance. Tous les exercices qui sollicitent l'articulation sont ménagés, pas seulement celui qui a fait mal | Avant, le reste de la séance continuait de monter. Le chiffre de 28 jours est un choix prudent, sans étude qui le fixe |
+| Retour après cet événement | Séance suivante : moitié des séries, 2 répétitions de plus en réserve, charge environ 15 % plus basse. Après une séance calme : deux tiers des séries, 1 répétition de plus en réserve, même charge. Après deux : séries normales, la charge remonte d'un pas à la fois, jamais au-dessus de celle d'avant la douleur pendant les 28 jours | Une douleur de 3 ou plus remet le compte à zéro. Sans séance calme, on ménage encore après 28 jours |
+| Ce qui compte comme séance calme | Une séance où l'articulation a travaillé, sans douleur de 3 ou plus | Une séance de jambes ne dit rien d'une épaule |
+| Droite ou gauche | Une douleur d'un côté ménage l'articulation des deux côtés | Presque tous les exercices font travailler les deux |
+| Exercice d'épaule déjà débloqué | Son remplaçant revient tant que l'épaule n'est pas calme | C'est un exercice qui ouvre plus l'épaule |
+| Séances notées avant cette règle | Elles comptent. Retirer la note de douleur dans le journal retire la précaution | Tout se calcule à partir du journal, rien n'est gardé à part |
+| Charge réduite exprès | Hors du calcul de la fatigue et de la tendance de force | L'app y verrait une perte de force et proposerait de manger plus ou d'alléger |
 | Aucun remplaçant n'épargne l'articulation | Un autre exercice du même muscle, avec 2 répétitions de plus en réserve | Garder le muscle au programme sans forcer |
 | Signe d'urgence au genou ou à l'épaule | Toute la région (bas ou haut du corps) est retirée jusqu'à ce que la personne relance. La première séance ensuite : moitié des séries, facile | L'expert demande l'arrêt des jambes; même logique pour l'épaule |
 | Séance à qui il reste moins de 3 exercices | Retirée de la semaine, sans pénalité | Se déplacer pour un exercice n'a pas de sens |
@@ -81,6 +88,10 @@ L'accueil montre un seul conseil. `js/coach.js` les classe dans cet ordre, et un
 | 18 ans cette année, mois inconnu | Traité comme 17 ans, et le mois est demandé. Personne d’autre ne voit cette question | L’année seule trompait de 12 mois au plus |
 | Les fichiers des experts contredisent une décision de l’app | `tools/build-savoir.mjs` garde la décision, et s’arrête si un verrou revient ou si une protection manque | Une régénération ramenait l’ancienne règle |
 | Sport ajouté quand des journées sont déjà fixées | La semaine peut finir au-dessus ou en dessous. L'app donne l'écart, sans rembourser | Ne jamais compenser |
+| Version courte et temps limité | Les exercices des zones prioritaires sont retirés en dernier. Landmine press et 45-degree hip extension leur cèdent la place. Ensuite, une série à la fois, là où il y en a le plus | Les abdos passaient de 9 séries à 1. En échange, les élévations latérales peuvent disparaître d'une séance courte. Sans zone choisie, l'ordre ne change pas |
+| Repos des gros exercices | 120 s au lieu des 150 s de l'expert | Peu de différence visible au-delà de 90 s, et le haut du corps tient en 60 à 65 minutes |
+| Séries d'approche | Exercices chargés à 120 s de repos ou plus, trois par séance. Toujours affichées avant la première série, même si un record est en vue | Elles disparaissaient environ une fois sur quatre |
+| Consigne pendant la série | Une seule. Si l'articulation est cochée ou à ménager et qu'une consigne existe (épaule et genou), c'est elle, à chaque série. Sinon les trois consignes de l'exercice, une par série | Toucher le nom pour ouvrir la fiche |
 | Temps par séance | 60 minutes par défaut pour un nouveau plan. Un plan existant ne change pas | Valeur de l'expert |
 | Remplacement qui change de muscle | L'app le dit, et la dose prévue ne bouge pas | Le muscle reste à travailler dans la semaine |
 | Deux onglets | Chaque écriture prévient l'autre onglet, qui relit tout | Aucun réglage perdu |

@@ -97,13 +97,13 @@ const suiteExo = (seances, x) => seances.filter((s) => s.type === 'muscu').flatM
 // Médiane des 3 dernières estimations, comparée à celle d'il y a 28 jours. Il faut deux exercices au moins.
 export function tendanceForce(seances, exo, auj, fen = 28) {
   const r = {}, ids = new Set(seances.flatMap((s) => (s.exos || []).map((f) => f.x)));
-  for (const x of ids) { if (!exo[x]?.un_rm_estime_utile) continue; const v = suiteExo(seances, x).filter((q) => q.d <= auj && !legere(q.s)).map((q) => ({ d: q.d, v: forceExo(q.f) })).filter((q) => q.v > 0), A = v.filter((q) => ecart(q.d, auj) < fen).slice(-3), B = v.filter((q) => ecart(q.d, auj) >= fen && ecart(q.d, auj) < 2 * fen).slice(-3); if (A.length && B.length) r[x] = med(A.map((q) => q.v)) / med(B.map((q) => q.v)) - 1; }
+  for (const x of ids) { if (!exo[x]?.un_rm_estime_utile) continue; const v = suiteExo(seances, x).filter((q) => q.d <= auj && !legere(q.s) && !q.f.garde).map((q) => ({ d: q.d, v: forceExo(q.f) })).filter((q) => q.v > 0), A = v.filter((q) => ecart(q.d, auj) < fen).slice(-3), B = v.filter((q) => ecart(q.d, auj) >= fen && ecart(q.d, auj) < 2 * fen).slice(-3); if (A.length && B.length) r[x] = med(A.map((q) => q.v)) / med(B.map((q) => q.v)) - 1; }
   const l = Object.values(r); return l.length ? { v: moy(l), n: l.length, hausse: l.filter((q) => q >= 0.025).length, exos: r } : null;
 }
 // Exercice en baisse : deux séances de suite moins bonnes que la précédente, à charge égale ou plus basse.
 export function exosEnBaisse(seances, auj, exo) {
   const l = [], ids = new Set(seances.filter((s) => ecart(s.d, auj) < 28).flatMap((s) => (s.exos || []).map((f) => f.x))), perf = (f) => { const q = poidsTravail(f.s); return { kg: q.kg, r: moy(q.l.map((s) => s.r)) }; }, pire = (a, b) => a.kg <= b.kg + 0.01 && a.r < b.r - 0.6;
-  for (const x of ids) { if (exo && exo[x]?.increment?.mode === 'assistance') continue; const v = suiteExo(seances, x).filter((q) => q.d <= auj && !legere(q.s) && ecart(q.d, auj) < 28).slice(-3); if (v.length < 3 || ecart(v[2].d, auj) > 10) continue; const [a, b, c] = v.map((q) => perf(q.f)); if (pire(b, a) && (pire(c, b) || pire(c, a))) l.push(x); }
+  for (const x of ids) { if (exo && exo[x]?.increment?.mode === 'assistance') continue; const v = suiteExo(seances, x).filter((q) => q.d <= auj && !legere(q.s) && !q.f.garde && ecart(q.d, auj) < 28).slice(-3); if (v.length < 3 || ecart(v[2].d, auj) > 10) continue; const [a, b, c] = v.map((q) => perf(q.f)); if (pire(b, a) && (pire(c, b) || pire(c, a))) l.push(x); }
   return l;
 }
 export const etatMoyen = (jrs, auj, n = 7) => { const v = jrs.filter((j) => j.forme && ecart(j.id, auj) >= 0 && ecart(j.id, auj) < n).map((j) => j.forme); return v.length >= 3 ? moy(v) : null; };
@@ -135,6 +135,30 @@ function chargeApres(mal, der, x, u, perso) {
   const k = dejaMoins ? fin : moins(kg); return mal.pire ? moins(k) : k;
 }
 
+/* ---------- Articulation à ménager ----------
+   Douleur de 5 ou plus, signe d'instabilité ou d'urgence, ou « Pire » le lendemain. Tout se lit dans le journal : une note ancienne compte aussi, une note retirée ne compte plus.
+   Étape 0, rien de calme depuis : séance allégée. Étape 1, une séance calme : des séries reviennent, pas la charge. Étape 2, calme : la charge remonte, sans dépasser celle d'avant pendant 28 jours. */
+export const GARDE = { jours: 28, calmes: 2, etapes: [{ series: 0.5, rir: 2 }, { series: 0.67, rir: 1 }] };
+const art = (k) => k.split('-')[0];
+// L'articulation nommée dans la question du lendemain.
+export const questionDouleur = (s) => (s.douleur || []).filter(forte).sort((a, b) => b.n - a.n)[0] || null;
+export const sollicite = (X, k, D) => !!X?.zones_sollicitees?.includes(D.regles.articulations.find((a) => a.id === k)?.zone);
+export function gardes(seances, D, auj = cle()) {
+  const G = {}, L = seances.filter((s) => s.type === 'muscu' && s.d <= auj), finie = (g, d) => d >= g.jusque && g.etape >= GARDE.calmes; if (!L.some((s) => s.douleur?.length || s.lendemain === 'pire')) return G;
+  for (const s of L.sort((a, b) => a.t0 - b.t0)) {
+    const mal = (s.douleur || []).filter(forte), pire = s.lendemain === 'pire' ? questionDouleur(s)?.a || 'epaule' : null; // sans douleur notée, la question ne porte que sur l'épaule en déblocage
+    for (const k of new Set([...Object.keys(G), ...mal.map((q) => art(q.a)), ...(pire ? [art(pire)] : [])])) {
+      const E = mal.filter((q) => art(q.a) === k), P = !!pire && art(pire) === k; if (G[k] && finie(G[k], s.d)) delete G[k];
+      if (P || E.some((q) => q.n >= 5 || q.signal)) { const de = P ? s.lendemainLe || plus(s.d, 1) : s.d, pis = E.sort((a, b) => !!b.signal - !!a.signal || b.n - a.n)[0]; G[k] = { k, a: pis?.a || pire, n: Math.max(0, ...E.map((q) => q.n)), signal: E.find((q) => q.signal)?.signal || null, pire: P, de, jusque: plus(de, GARDE.jours), t: s.t0, etape: 0 }; }
+      else if (G[k] && E.length) G[k].etape = 0;
+      else if (G[k] && (s.exos || []).some((f) => f.s.length && !f.ech && sollicite(D.exo[f.x], k, D))) G[k].etape = Math.min(GARDE.calmes, G[k].etape + 1);
+    }
+  }
+  for (const k in G) if (finie(G[k], auj)) delete G[k]; return G;
+}
+// Celle qui demande le plus de prudence pour cet exercice.
+const gardeDe = (G, X, D) => Object.values(G).filter((g) => sollicite(X, g.k, D)).sort((a, b) => a.etape - b.etape || b.t - a.t)[0] || null;
+
 /* ---------- Arrêts : un signe d'urgence met une région en pause, et seule la personne la relance ---------- */
 export const touche = (X, k) => k === 'general' || !!X.zones_sollicitees?.includes(k) || (k === 'genou' && (X.region === 'bas' || X.muscles_principaux.some((m) => JAMBES.includes(m)))) || (k === 'epaule' && X.region === 'haut');
 export const arrets = (P) => Object.keys(P.arrets || {});
@@ -150,12 +174,17 @@ export function marquerArrets(W, P, D, seances, auj) {
 }
 
 // q : { a, b, rir, n, sec }. Retourne la charge (en kg), la cible de répétitions et la raison.
-export function progression(x, q, seances, { u = 'lb', pasPerso, R, abs, bloque, mal } = {}) {
+export function progression(x, q, seances, { u = 'lb', pasPerso, R, abs, bloque, mal, garde } = {}) {
   const mode = x.increment?.mode, H = suiteExo(seances, x.id).filter((h) => !legere(h.s)), T = suiteExo(seances, x.id), der = H.at(-1) || T.at(-1); if (!der) return { kg: null, r: q.a, ton: 'depart', regle: 'charge_depart' };
   const pas = pasDe(x, u, pasPerso), f = der.f, w = poidsTravail(f.s), rir = rirDe(f), a0 = f.a ?? q.a, rec = abs && der.d <= abs.avant ? abs : null;
   const ch = versU(w.kg, u), arr = (v) => { const k = bas(v, pas); return deU(k < ch * 0.75 ? ch : k, u); }; // petit haltère : si le pas du gym retire plus du quart, on garde la charge
   if (rec?.niveau === 'recalibrer') return { kg: null, r: q.a, ton: 'depart', regle: 'absence_8_sem' };
   if (mal) { const k = mode === 'charge' || mode === 'assistance' ? chargeApres(mal, der, x, u, pasPerso) : w.kg, c = rec && mode === 'charge' && R?.absence[rec.niveau]?.charge; return { kg: c ? Math.min(k, arr(ch * c)) : k, r: q.a, ton: 'douleur', regle: 'douleur' }; }
+  if (garde) {
+    const av = T.filter((h) => h.t <= garde.t).at(-1), ref = av && poidsTravail(av.f.s).kg, apres = der.t > garde.t, aide = mode === 'assistance', facile = aide ? Math.max : Math.min;
+    if (garde.etape < GARDE.calmes || !apres) { let k = w.kg; if (mode === 'charge' || aide) { if (av) { const m = poidsMoins(ref, x, u, pasPerso); k = apres ? facile(k, m) : m; } const c = rec && mode === 'charge' && R?.absence[rec.niveau]?.charge; if (c) k = Math.min(k, arr(ch * c)); } return { kg: k, r: q.a, ton: 'menage', regle: 'articulation' }; }
+    const o = progression(x, q, seances, { u, pasPerso, R, abs, bloque }); if (av && (mode === 'charge' || aide) && garde.plafond && (aide ? o.kg < ref - 0.01 : o.kg > ref + 0.01)) return { kg: ref, r: Math.max(q.a, Math.min(q.b, ...w.l.map((s) => s.r))), ton: 'garde', regle: 'articulation_plafond' }; return o;
+  }
   const base = (o) => { if (rec && (mode === 'charge') && R?.absence[rec.niveau]?.charge) return { kg: arr(ch * R.absence[rec.niveau].charge), r: q.a, ton: 'reprise', regle: rec.niveau === 'moyen' ? 'absence_2_sem' : 'absence_4_sem' }; return o; };
   const assez = w.l.length >= Math.min(f.n || 2, 2) && f.s.length >= (f.n || 2), rs = w.l.map((s) => s.r), mn = Math.min(...rs);
   if (mode === 'secondes' || mode === 'repetitions') { if (assez && mn >= q.b && !bloque) return { kg: w.kg, r: q.b, ton: 'maitrise', regle: 'progression_sans_charge' }; return { kg: w.kg, r: Math.min(q.b, Math.max(q.a, mn + (bloque ? 0 : mode === 'secondes' ? 5 : 1))), ton: 'garde', regle: 'ajout_repetition' }; }
@@ -187,6 +216,15 @@ export const RAISON = { debut: 'depart_debutant', court: 'absence_1_sem', moyen:
 // Textes propres à l'app, ajoutés à ceux des experts au chargement.
 export const MESSAGES = { retour_arret: 'Première séance depuis l’arrêt : moitié moins de séries, et facile.' };
 export const partMontee = (n, R) => (n >= R.montee.total ? 1 : n >= R.montee.moitie ? 0.5 : 0);
+// Gestes des zones prioritaires, et les deux gros exercices qui cèdent leur place quand le temps manque.
+const ZONE = { pectoraux: /^pectoraux/, abdos: /^(abdos|obliques)$/ }, CEDE = ['developpe_landmine', 'extension_hanches_banc'];
+// Trop long : on retire d'abord ce qui n'est pas une zone prioritaire, du moins important au plus important. Ensuite des séries, les zones en dernier.
+function couper(exos, limite, P, D) {
+  const Z = P.zonesPause ? [] : P.zones || [], zone = (q) => Z.some((z) => D.exo[q.x].muscles_principaux.some((m) => ZONE[z]?.test(m))), rang = (q) => (q.ech || zone(q) ? 1 : Z.length && CEDE.includes(q.base) ? 2 : q.prio), long = () => duree(exos, D) > limite;
+  for (const pr of [3, 2]) while (long()) { const i = exos.findLastIndex((q) => rang(q) === pr && !q.ech); if (i < 0) break; exos.splice(i, 1); }
+  // Une série à la fois, là où il y en a le plus.
+  for (const l of [exos.filter((q) => !q.ech && !zone(q)), exos.filter((q) => !q.ech && zone(q))]) while (long()) { const q = l.filter((y) => y.n > 1).reduce((m, y) => (!m || y.n >= m.n ? y : m), null); if (!q) break; q.n--; }
+}
 function lignes(P, D, code, num) {
   const { p, variante, sorte, zones } = choisir(P, D), s = p.semaines[sorte].find((q) => q.code === code); if (!s) return null;
   const col = (r) => ({ x: r[0], n: r[1], a: r[2], b: r[3], sec: !!r[4], rir: r[5], repos: r[6], prio: r[7], ech: !!r[8], orig: r[9] || null }); let L = D.listes[s.exercices[variante]].map(col);
@@ -210,27 +248,34 @@ export function prescrire(P, D, code, ctx) {
   const facile = (P.sante || []).includes('coeur') && !P.chargesNormales; if (facile) M.push({ id: 'depistage', rir: 2 });
   // Une région qui revient d'un arrêt : une première séance facile.
   const revient = auj ? Object.entries(P.levees || {}).filter(([k, d]) => ecart(d, auj) < 60 && !H.some((q) => q.type === 'muscu' && q.d >= d && (q.exos || []).some((f) => f.s.length && !f.ech && D.exo[f.x] && touche(D.exo[f.x], k)))).map(([k]) => k) : [], sur = (X) => revient.some((k) => touche(X, k)); if (revient.length) M.push({ id: 'retour_arret', f: R.maladie.series, rir: R.maladie.rir, sur });
+  const GA = auj ? gardes(H, D, auj) : {}, touchees = new Set(); for (const g of Object.values(GA)) { g.plafond = auj < g.jusque; if (g.etape < GARDE.calmes) M.push({ g, f: GARDE.etapes[g.etape].series, rir: GARDE.etapes[g.etape].rir, sur: (X) => sollicite(X, g.k, D) }); }
+  const attend = GA.epaule?.etape < GARDE.calmes && aModule(P, 'epaule'); // épaule pas encore calme : même débloqué, un exercice qui l'ouvre laisse sa place
   // Une seule réduction de séries : la plus forte. Les réserves ne s'additionnent pas : la plus grande.
   const pris = new Set(L.map((q) => q.x)), exos = [], retires = [], sportIntense2 = auj && sportLe(plus(auj, 2)); let gros = 0;
   for (const q of L) {
     // Choix de la personne, sinon l'exercice débloqué, sinon celui du programme. Un exercice encore à débloquer ne passe jamais par ici.
-    const voulu = [P.remplace?.[q.x], q.orig && P.debloques?.[q.orig]?.palier && (P.remplace?.[q.orig] || q.orig)].find((i) => i && D.exo[i] && !aEviter(D.exo[i], P)); let x = voulu || q.x, mal = null;
+    const choix = [P.remplace?.[q.x], q.orig && P.debloques?.[q.orig]?.palier && (P.remplace?.[q.orig] || q.orig)].filter((i) => i && D.exo[i] && !aEviter(D.exo[i], P)), voulu = choix.find((i) => !(attend && niveau(D.exo[i], 'epaule') === 'remplacer_par_defaut')), laisse = choix[0] !== voulu ? choix[0] : null; let x = voulu || q.x, mal = null;
     const autres = new Set([...pris].filter((i) => i !== q.x && permis(D.exo[i], P, D))); if (enPause(D.exo[x], P)) { x = substituer(x, P, D, autres); if (x) retires.push(q.x); else { retires.push(q.x); continue; } } else { x = substituer(x, P, D, autres); if (!x) continue; }
     // Douleur de 5 ou plus la dernière fois : un remplaçant qui épargne l'articulation, sinon un autre exercice du même muscle, plus facile.
     const m0 = H.length && !palierDe(P, x) ? douleurExo(x, H, D.exo) : null; if (m0?.ecarte) { const zone = D.regles.articulations.find((k) => k.id === m0.a.split('-')[0])?.zone, plein = new Set([...autres, ...exos.map((o) => o.x)]), refus = (y) => y.id === x || !!douleurExo(y.id, H, D.exo)?.ecarte, y = substituer(x, P, D, plein, { sauf: zone || '-', refus }) || substituer(x, P, D, plein, { refus }); if (y) mal = { pour: x, n: m0.n, a: m0.a, dur: !!D.exo[y].zones_sollicitees?.includes(zone) }; x = y || x; }
     if (x === 'ischios_nordique' && sportIntense2) x = substituer('flexion_jambes_assis', P, D) || x; const X = D.exo[x], deja = exos.find((o) => o.x === x);
-    let n = q.n, rir = q.rir, fk = 1; const l = M.filter((m) => (!m.bas || X.region === 'bas') && (!m.sur || m.sur(X))), n0 = n, douleur = palierDe(P, x) ? null : douleurExo(x, H, D.exo);
-    if (!q.ech) { const nb = [n, ...l.filter((m) => m.f).map((m) => Math.max(1, Math.round(q.n * m.f))), ...l.filter((m) => m.moins).map((m) => Math.max(1, q.n - m.moins))]; n = Math.min(...nb); rir = q.rir + Math.max(0, ...l.map((m) => m.rir || 0)); fk = Math.min(1, ...l.map((m) => m.charge || 1)); }
+    let n = q.n, rir = q.rir, fk = 1; const l = M.filter((m) => (!m.bas || X.region === 'bas') && (!m.sur || m.sur(X))), n0 = n, douleur = palierDe(P, x) ? null : douleurExo(x, H, D.exo), g = q.ech ? null : gardeDe(GA, X, D), sg = l.filter((m) => !m.g), series = (k) => Math.min(n0, ...k.filter((m) => m.f).map((m) => Math.max(1, Math.round(q.n * m.f))), ...k.filter((m) => m.moins).map((m) => Math.max(1, q.n - m.moins))), reserve = (k) => q.rir + Math.max(0, ...k.map((m) => m.rir || 0));
+    if (!q.ech) { n = series(l); rir = reserve(l); fk = Math.min(1, ...l.map((m) => m.charge || 1)); }
     if (mal?.dur) rir += 2;
     if (deja && !q.ech) { deja.n = Math.min(5, deja.n + n); continue; }
-    const pl = plageDe(q, X), pg = progression(X, { ...q, ...pl }, H, { u, pasPerso: ctx.pas, R, abs, mal: douleur, bloque: facile || W?.allege || mal?.dur || (revient.length && sur(X)) }), o = { x, n, ...pl, rir, repos: q.repos, prio: q.prio, ech: q.ech, zone: q.zone || null, base: q.x, n0, rir0: q.rir, kg: pg.kg, r: pg.r, ton: pg.ton, regle: pg.regle, seuil: pg.seuil || null };
-    if (mal) o.pour = { x: mal.pour, n: mal.n, a: mal.a }; habiller(o, P, D, H, { u, pas: ctx.pas });
+    const pl = plageDe(q, X), pg = progression(X, { ...q, ...pl }, H, { u, pasPerso: ctx.pas, R, abs, mal: douleur, bloque: facile || W?.allege || mal?.dur || (revient.length && sur(X)), garde: g }), o = { x, n, ...pl, rir, repos: q.repos, prio: q.prio, ech: q.ech, zone: q.zone || null, base: q.x, n0, rir0: q.rir, kg: pg.kg, r: pg.r, ton: pg.ton, regle: pg.regle, seuil: pg.seuil || null };
+    if (mal) o.pour = { x: mal.pour, n: mal.n, a: mal.a }; else if (laisse && !voulu) o.pour = { x: laisse, a: GA.epaule.a, n: 0, attente: true };
+    if (g) { touchees.add(g); o.garde = { a: g.a, etape: g.etape, jusque: g.jusque }; if (g.etape < GARDE.calmes) o.sans = { n: series(sg) - n, rir: reserve(sg) + (mal?.dur ? 2 : 0) }; } habiller(o, P, D, H, { u, pas: ctx.pas });
     if (fk < 1 && o.kg) { const k = bas(versU(o.kg, u) * fk, pasDe(X, u, ctx.pas)); if (k >= versU(o.kg, u) * 0.75) o.kg = deU(k, u); o.ton = 'allege'; o.regle = 'allegement'; }
-    if (!q.ech && q.repos >= 150) o.app = approches(o.kg, X, gros++, { u, pasPerso: ctx.pas, R }); exos.push(o);
+    if (principal(q, X, D)) o.app = approches(o.kg, X, gros++, { u, pasPerso: ctx.pas, R }); exos.push(o);
   }
-  const limite = ctx.courte || P.dureeMax; if (limite) { for (const pr of [3, 2]) while (duree(exos, D) > limite) { const i = exos.findLastIndex((q) => q.prio === pr && !q.ech); if (i < 0) break; exos.splice(i, 1); } if (duree(exos, D) > limite) for (const q of exos) if (!q.ech) q.n = Math.max(1, q.n - 1); }
-  const raisons = M.filter((m) => (m.f && m.f < 1) || m.moins || m.rir || m.charge); return { code, nom: s.nom, jambes: s.jambes, fac: !!s.facultative, exos, raisons: raisons.map((m) => RAISON[m.id]), reduite: M.some((m) => (m.f && m.f < 1) || m.moins) || !!ctx.courte, duree: duree(exos, D), legere: M.some((m) => ['forme', 'maladie', 'veille', 'lendemain'].includes(m.id)), reprise: M.some((m) => ['moyen', 'long'].includes(m.id)), allege: !!W?.allege, retires, pause: arrets(P).filter((k) => retires.some((x) => touche(D.exo[x], k))) };
+  const limite = ctx.courte || P.dureeMax; if (limite) couper(exos, limite, P, D);
+  const raisons = M.filter((m) => !m.g && ( (m.f && m.f < 1) || m.moins || m.rir || m.charge)); return { code, nom: s.nom, jambes: s.jambes, fac: !!s.facultative, exos, raisons: raisons.map((m) => RAISON[m.id]), gardes: [...touchees].filter((g) => g.etape < GARDE.calmes && !revient.includes(g.k) && exos.some((q) => q.garde?.a === g.a)), reduite: M.filter((m) => !m.g || touchees.has(m.g)).some((m) => (m.f && m.f < 1) || m.moins) || !!ctx.courte, duree: duree(exos, D), legere: M.some((m) => ['forme', 'maladie', 'veille', 'lendemain'].includes(m.id)), reprise: M.some((m) => ['moyen', 'long'].includes(m.id)), allege: !!W?.allege, retires, pause: arrets(P).filter((k) => retires.some((x) => touche(D.exo[x], k))) };
 }
+// Un gros exercice chargé : long repos, et des séries d'approche.
+const principal = (q, X, D) => !q.ech && q.repos >= D.regles.entrainement.repos && X.increment?.mode === 'charge';
+// Une seule consigne pendant la série : celle de l'articulation sensible si elle existe, sinon les consignes de l'exercice, une par série.
+export const technique = (q, X, n = 1) => q.variante || X.consignes[(n - 1) % X.consignes.length] || '';
 export const enSec = (x) => x.increment?.mode === 'secondes';
 // Répétitions ou secondes : la plage suit l'exercice choisi, pas celui qu'il remplace.
 const plageDe = (q, X) => { const sec = enSec(X), m = sec === !!q.sec; return { sec, a: m ? q.a : sec ? 20 : 8, b: m ? q.b : sec ? 40 : 12 }; };
@@ -238,15 +283,17 @@ const plageDe = (q, X) => { const sec = enSec(X), m = sec === !!q.sec; return { 
 function habiller(o, P, D, H, { u, pas }) {
   const X = D.exo[o.x], R = D.regles.entrainement, p = palierDe(P, o.x), pal = p && R.deblocage.paliers[p - 1];
   if (pal) { const h = suiteExo(H, o.x).at(-1), ref = P.debloques[o.x].ref || (h ? poidsTravail(h.f.s).kg : null); if (pal.series) o.n = Math.min(o.n, pal.series); Object.assign(o, { rir: Math.max(o.rir, pal.rir), palier: p, palierNom: pal.nom, ton: 'palier', regle: 'deblocage', r: o.a, seuil: null }); if (ref) o.kg = deU(bas(versU(ref, u) * pal.charge, pasDe(X, u, pas)), u); }
-  for (const a of ['epaule', 'genou']) if (aModule(P, a) && X.prudence?.[a]) o.variante = X.prudence[a].variante;
+  const ga = o.garde && art(o.garde.a); for (const a of ['epaule', 'genou'].sort((p, q) => (p === ga) - (q === ga))) if ((aModule(P, a) || a === ga) && X.prudence?.[a]?.variante) o.variante = X.prudence[a].variante; // celle qui a réagi l'emporte
   const c = X.unilateral && (cote(P, 'genou') && X.region === 'bas' ? cote(P, 'genou') : cote(P, 'epaule') && X.region === 'haut' ? cote(P, 'epaule') : null); if (c) o.cote = c.endsWith('-d') ? 'droit' : 'gauche'; return o;
 }
 // Un autre exercice dans la même place : charge, palier, consigne et côté sont recalculés.
-export function adapter(P, D, q, x, { seances = [], u = 'lb', pas }) {
-  const X = D.exo[x], R = D.regles.entrainement, pl = plageDe(q, X), rir = q.palier ? q.rir0 ?? 2 : q.rir ?? 2, g = progression(X, { ...q, ...pl, rir }, seances, { u, pasPerso: pas, R, abs: null, mal: douleurExo(x, seances, D.exo) });
-  const { palier, palierNom, variante, cote: c, pour, app, ...r } = q; return habiller({ ...r, x, ...pl, n: q.palier ? q.n0 ?? q.n : q.n, rir, kg: g.kg, r: g.r, ton: g.ton, regle: g.regle, seuil: g.seuil || null, app: [] }, P, D, seances, { u, pas });
+export function adapter(P, D, q, x, { seances = [], u = 'lb', pas, auj = cle() }) {
+  const X = D.exo[x], R = D.regles.entrainement, pl = plageDe(q, X), G = gardes(seances, D, auj), ga = gardeDe(G, X, D), menage = ga && GARDE.etapes[ga.etape]; if (ga) ga.plafond = auj < ga.jusque;
+  // Ce que l'articulation avait retiré revient si le nouvel exercice l'épargne, et s'ajoute s'il la sollicite.
+  const s0 = { n: q.palier ? q.n0 ?? q.n : q.n + (q.sans?.n || 0), rir: q.palier ? q.rir0 ?? 2 : q.sans?.rir ?? q.rir ?? 2 }, n = menage ? Math.min(s0.n, Math.max(1, Math.round((q.n0 ?? s0.n) * menage.series))) : s0.n, rir = menage ? Math.max(s0.rir, (q.rir0 ?? 2) + menage.rir) : s0.rir, g = progression(X, { ...q, ...pl, rir }, seances, { u, pasPerso: pas, R, abs: null, mal: douleurExo(x, seances, D.exo), garde: ga });
+  const { palier, palierNom, variante, cote: c, pour, app, garde, sans, ...r } = q; return habiller({ ...r, ...(ga ? { garde: { a: ga.a, etape: ga.etape, jusque: ga.jusque } } : {}), ...(menage ? { sans: { n: s0.n - n, rir: s0.rir } } : {}), x, ...pl, n, rir, kg: g.kg, r: g.r, ton: g.ton, regle: g.regle, seuil: g.seuil || null, app: [] }, P, D, seances, { u, pas });
 }
-export function duree(exos, D) { const m = D.duree; let s = m.echauffement_general_s, g = 0; for (const q of exos) { s += q.n * (D.exo[q.x].unilateral ? m.serie_unilaterale_s : m.serie_s) + Math.max(0, q.n - 1) * q.repos + m.transition_s; if (!q.ech && q.repos >= 150 && g < m.max_mouvements_avec_approche) { s += m.approche_par_mouvement_principal_s; g++; } } return Math.round(s / 300) * 5; }
+export function duree(exos, D) { const m = D.duree; let s = m.echauffement_general_s, g = 0; for (const q of exos) { s += q.n * (D.exo[q.x].unilateral ? m.serie_unilaterale_s : m.serie_s) + Math.max(0, q.n - 1) * q.repos + m.transition_s; if (principal(q, D.exo[q.x], D) && g < m.max_mouvements_avec_approche) { s += m.approche_par_mouvement_principal_s; g++; } } return Math.round(s / 300) * 5; }
 
 /* ---------- Volume par muscle et doses ---------- */
 export function volumeExos(exos, exo, V = {}) { for (const q of exos) { if (q.ech) continue; const x = exo[q.x]; for (const m of x.muscles_principaux) V[m] = (V[m] || 0) + q.n; for (const m of x.muscles_secondaires || []) V[m] = (V[m] || 0) + q.n * 0.5; } return V; }
@@ -261,13 +308,14 @@ export function candidats(P, D, auj = '') { const { p, sorte, variante } = chois
 const recul = (q, d, R) => { const p = q.palier - 1; return { ...q, palier: p, ok: 0, ...(p < 1 ? { pause: plus(d, R.deblocage.pause_jours) } : {}) }; };
 export const reculer = (deb, x, auj, R) => ({ ...deb, [x]: recul(deb[x], auj, R) });
 // Après une séance : deux réussites de suite font avancer; une douleur ou une épaule instable fait reculer, même si l'exercice était débloqué.
-export function suivreDeblocage(deb, seance, R) {
+// fige : l'épaule a réagi récemment, aucun palier n'avance. Un recul, lui, reste possible.
+export function suivreDeblocage(deb, seance, R, fige) {
   const N = { ...(deb || {}) }; let info = null;
   for (const f of seance.exos || []) {
     let q = N[f.x]; if (!q?.palier || !f.s.length) continue; const mal = (seance.douleur || []).some((d) => d.x === f.x && forte(d)); if (q.palier > 3) { if (mal) { N[f.x] = { ...recul(q, seance.d, R), ref: poidsTravail(f.s).kg || q.ref }; info = { x: f.x, sens: -1, palier: 3 }; } continue; }
     if (!q.ref && f.s[0]?.kg) { q = { ...q, ref: f.s[0].kg / R.deblocage.paliers[2].charge }; N[f.x] = q; } // première fois : la charge trouvée sert de charge normale
     if (mal) { N[f.x] = recul(q, seance.d, R); info = { x: f.x, sens: -1, palier: q.palier - 1 }; }
-    else if (f.s.every((s) => s.r >= (f.a ?? 1))) { const ok = (q.ok || 0) + 1; if (ok >= R.deblocage.reussites) { N[f.x] = { ...q, palier: q.palier + 1, ok: 0 }; info = { x: f.x, sens: 1, palier: q.palier + 1 }; } else N[f.x] = { ...q, ok }; }
+    else if (fige) continue; else if (f.s.every((s) => s.r >= (f.a ?? 1))) { const ok = (q.ok || 0) + 1; if (ok >= R.deblocage.reussites) { N[f.x] = { ...q, palier: q.palier + 1, ok: 0 }; info = { x: f.x, sens: 1, palier: q.palier + 1 }; } else N[f.x] = { ...q, ok }; }
     else N[f.x] = { ...q, ok: 0, ...(q.ref ? { ref: q.ref * R.progression.baisse } : {}) };
   }
   return { debloques: N, info };

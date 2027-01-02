@@ -53,6 +53,7 @@ Contraste sur noir : gris1 au-dessus de 9:1, gris2 au-dessus de 6:1.
 - `.sante` : consigne après un malaise ou un arrêt. Elle est seule avec son numéro d'appel : ni points, ni médaille, ni animation (`gagner(f, { sobre: true })`).
 - `.barre-action` : collée au bas de l'écran, mais dans le flux (`position: sticky`). Rien n'est `fixed` dans un `.ecran` : il glisse.
 - `fondre()` : tout contenu remplacé passe par un fondu croisé. Rien n'apparaît en une image.
+- Consigne de la série (`.geste`) : centrée au-dessus des réglages, sur deux lignes toujours réservées. Le corps cède la place, jamais le bouton principal. Le losange blanc (`.sens`) veut dire : consigne pour une articulation sensible. À côté du corps, `.m-nom` est un petit tableau : approche (première série), dernière fois, visé, en réserve.
 - Séance : cinq outils sous le bouton principal. « Malaise » ouvre l'arrêt en deux touches.
 - Vide, attente et erreur : `.rien`, `attente()`, `.erreur`. Chaque message dit quoi faire.
 
@@ -87,6 +88,7 @@ Sept colonnes : la séance en haut, les glucides en barre et en grammes. Orange 
 ## Données et règles
 - `data/` : produit par `node tools/build-savoir.mjs DOSSIER_ENTRAINEMENT DOSSIER_NUTRITION`. Ne pas modifier à la main. `programmes.json` : une ligne par exercice, colonnes nommées dans `colonnes`.
 - `js/entrainement.js`, `nutrition.js`, `motivation.js`, `coach.js` : règles pures. `js/gestes.js` : effet des boutons. `js/store.js` : état et liens. `js/sauvegarde.js` : contrôle des fichiers restaurés.
+- `gardes(seances, D, jour)` dans `js/entrainement.js` : les articulations à ménager, lues dans le journal. `GARDE` tient les nombres. `prescrire` rend `gardes` (la raison à écrire), et chaque exercice touché porte `garde`. Tests : `tests/articulation.test.mjs`.
 - `node tests/voir-simulation.mjs` montre 12 semaines pour huit personnes fictives. `tests/ecrans.mjs` : parcours dans un navigateur, à deux tailles de téléphone (Playwright requis, non livré).
 - Le « 1 » a deux largeurs : proportionnelle partout, fixe seulement où un chiffre change sur place (chronos, charge, pavé). Voir `font-variant-numeric` et `tools/ajouter-un.py`.
 

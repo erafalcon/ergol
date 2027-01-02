@@ -27,8 +27,10 @@ ecrire('exercices.json', {
    Les variantes « priorité » de l'expert ajoutent des séries aux mêmes séances. On garde la différence, étiquetée par zone,
    parce que l'app monte ces ajouts en cinq semaines et accepte une seule zone. */
 const BASES = ['standard', 'epaule', 'genou', 'epaule_genou'];
+// Décision de l'app : 120 s suffisent entre les grosses séries, au lieu des 150 s de l'expert. Une séance du haut du corps tient ainsi près d'une heure.
+const repos = (s) => (s === 150 ? 120 : s);
 const COL = ['exercice_id', 'series', 'min', 'max', 'secondes', 'rir', 'repos_s', 'priorite', 'echauffement', 'debloque'];
-const rang = (q, orig) => [q.exercice_id, q.series, q.reps_min ?? q.secondes_min, q.reps_max ?? q.secondes_max, q.secondes_min != null ? 1 : 0, q.rir_cible, q.repos_s, q.priorite, q.place === 'echauffement' ? 1 : 0, ...(orig ? [orig] : [])];
+const rang = (q, orig) => [q.exercice_id, q.series, q.reps_min ?? q.secondes_min, q.reps_max ?? q.secondes_max, q.secondes_min != null ? 1 : 0, q.rir_cible, repos(q.repos_s), q.priorite, q.place === 'echauffement' ? 1 : 0, ...(orig ? [orig] : [])];
 const toutes = (v, s) => [...v[s].seances, ...(s === 'semaine_normale' && v.seance_facultative ? [v.seance_facultative] : [])];
 const zone = (id) => (exo[id].muscles_principaux.some((m) => /^pectoraux/.test(m)) ? 'pectoraux' : exo[id].muscles_principaux.some((m) => /abdos|obliques/.test(m)) ? 'abdos' : null);
 const programmes = pr.programmes.map((p) => {
@@ -54,7 +56,7 @@ const programmes = pr.programmes.map((p) => {
 const listes = [], index = new Map();
 for (const p of programmes) for (const w of Object.values(p.semaines)) for (const s of w) for (const v of BASES) { const k = JSON.stringify(s.exercices[v]); if (!index.has(k)) { index.set(k, listes.length); listes.push(s.exercices[v]); } s.exercices[v] = index.get(k); }
 const ech = pr.echauffements[0];
-ecrire('programmes.json', { colonnes: COL, duree: pr.modele_duree, listes, programmes, echauffement_sport: { nom: ech.nom, duree_min: ech.duree_min, quand: ech.quand, blocs: ech.blocs.map((b) => ({ nom: b.nom, duree_min: b.duree_min, exercices: (b.exercices || []).map((q) => ({ id: q.exercice_id, nom: q.nom, dose: q.dose })) })) } });
+ecrire('programmes.json', { colonnes: COL, duree: { ...pr.modele_duree, note: 'mouvement principal = exercice chargé, repos de 120 s. Arrondi à 5 min. Cardio et vestiaire en plus.' }, listes, programmes, echauffement_sport: { nom: ech.nom, duree_min: ech.duree_min, quand: ech.quand, blocs: ech.blocs.map((b) => ({ nom: b.nom, duree_min: b.duree_min, exercices: (b.exercices || []).map((q) => ({ id: q.exercice_id, nom: q.nom, dose: q.dose })) })) } });
 
 /* ---------- Muscles ---------- */
 ecrire('muscles.json', { comptage: { serie_directe: mu.comptage.serie_directe, serie_indirecte: mu.comptage.serie_indirecte }, sport: ['quadriceps', 'ischios', 'fessiers', 'adducteurs', 'mollets'], muscles: mu.muscles.map(({ id, nom, vue, dose_semaine }) => ({ id, nom, vue, dose_semaine })), compteurs_non_visibles: mu.compteurs_non_visibles.map(({ id, nom, dose_semaine }) => ({ id, nom, dose_semaine })) });

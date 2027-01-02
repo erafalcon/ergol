@@ -11,7 +11,7 @@ export const confirmerBonus = (oui) => changerSemaine((W) => { const s = W.seanc
 export const sportLe = (d, joue) => changerSemaine((W) => { W.sport = joue ? [...new Set([...W.sport, d])].sort() : W.sport.filter((x) => x !== d); }, d);
 export async function malade(d, oui) { await ecrireJour(d, { malade: oui || undefined }); const W = semaine(d); if (W) await changerSemaine((w) => { for (const s of w.seances) if (s.d === d && !S.seances.some((x) => x.d === d && x.type === 'muscu')) { if (oui) s.saut = 'maladie'; else if (s.saut === 'maladie') delete s.saut; } }, d); if (oui) await ecrireProfil({ ...S.profil, suspendu: plus(d, D.regles.nutrition.eau_jours) }); }
 export async function alleger(v) { await changerSemaine((W) => { if (v === 'report') { W.allege = false; W.report = (W.report || 0) + 1; delete W.auto; } else if (v) { W.allege = true; W.vu = 1; } else delete W.allege; }); }
-export async function debloquer(x) { const autre = E.enDeblocage(S.profil), q = S.profil.debloques?.[x]; if ((autre && autre !== x) || q?.palier > 0 || q?.pause > cle()) return false; const h = S.seances.filter((s) => s.type === 'muscu').flatMap((s) => s.exos.filter((f) => f.x === x && f.s.length)).at(-1); await ecrireProfil({ ...S.profil, debloques: { ...(S.profil.debloques || {}), [x]: { palier: 1, ok: 0, ...(h ? { ref: E.poidsTravail(h.s).kg } : {}) } } }); await changerSemaine(() => {}); return true; }
+export async function debloquer(x) { const autre = E.enDeblocage(S.profil), q = S.profil.debloques?.[x]; if ((autre && autre !== x) || q?.palier > 0 || q?.pause > cle() || E.gardes(S.seances, D).epaule) return false; const h = S.seances.filter((s) => s.type === 'muscu').flatMap((s) => s.exos.filter((f) => f.x === x && f.s.length)).at(-1); await ecrireProfil({ ...S.profil, debloques: { ...(S.profil.debloques || {}), [x]: { palier: 1, ok: 0, ...(h ? { ref: E.poidsTravail(h.s).kg } : {}) } } }); await changerSemaine(() => {}); return true; }
 // La personne recule elle-même d'un palier, ou garde le remplaçant.
 export async function palier(x, quoi) { const q = S.profil.debloques?.[x]; if (!q) return; await ecrireProfil({ ...S.profil, debloques: { ...S.profil.debloques, [x]: { ...q, ok: 0, palier: quoi === 'stop' ? 0 : Math.max(1, q.palier - 1) } } }); await changerSemaine(() => {}); }
 // « Toujours » : gardé sous l'exercice du programme. Choisir celui du programme efface le remplacement.
@@ -21,9 +21,9 @@ export async function lever(k) { const { [k]: _, ...A } = S.profil.arrets || {};
 export async function arreter(A) { if (!Object.keys(A).length) return; await ecrireProfil({ ...S.profil, arrets: { ...(S.profil.arrets || {}), ...A } }); await changerSemaine(() => {}); }
 // Lendemain « pire » : un exercice en déblocage recule d'un palier, sauf s'il a déjà reculé pour cette séance. Les autres repartent plus légers.
 export async function lendemain(id, r) {
-  const s = S.seances.find((q) => q.id === id); if (!s) return null; await mettre('seances', { ...s, lendemain: r }); if (r !== 'pire') return null; const mal = (x) => (s.douleur || []).some((d) => d.x === x && E.forte(d));
+  const s = S.seances.find((q) => q.id === id); if (!s) return null; await mettre('seances', { ...s, lendemain: r, lendemainLe: cle() }); if (r !== 'pire') return null; const mal = (x) => (s.douleur || []).some((d) => d.x === x && E.forte(d));
   const f = s.exos.find((q) => S.profil.debloques?.[q.x]?.palier && (q.palier || mal(q.x)) && !(s.pal || []).some((p) => p.x === q.x && p.ap.palier < p.av.palier)); if (f) await ecrireProfil({ ...S.profil, debloques: E.reculer(S.profil.debloques, f.x, cle(), RE()) }); await changerSemaine(() => {});
-  if (f) return { x: f.x, palier: true }; const d = (s.douleur || []).find((q) => q.x && E.forte(q)); return d ? { x: d.x } : null;
+  if (f) return { x: f.x, palier: true }; const d = (s.douleur || []).find((q) => q.x && E.forte(q)); return d ? { x: d.x, a: E.questionDouleur(s).a } : null;
 }
 export const pause = () => { const a = cle(); return ecrireProfil({ ...S.profil, pause: { de: a, a: plus(a, 9) } }); };
 export const ajouterVolume = async (m) => { await ecrireProfil({ ...S.profil, extra: { ...(S.profil.extra || {}), [m]: 1 }, extraLe: cle() }); await changerSemaine(() => {}); };
@@ -35,7 +35,7 @@ const doser = (W, s) => { const t = s.c && seance(W, s.c); if (!t) return; delet
 // Fin de séance : paliers, pauses d'urgence, journal, dose. Rejouable sans rien compter deux fois si une écriture échoue en chemin.
 export async function finirSeance(s) {
   const deja = S.seances.find((q) => q.id === s.id); let info = null, deb = null;
-  if (!deja) { const r = E.suivreDeblocage(S.profil.debloques, s, RE()), av = S.profil.debloques || {}; info = r.info; const pal = Object.keys(r.debloques).filter((x) => r.debloques[x] !== av[x]).map((x) => ({ x, av: av[x], ap: r.debloques[x] })); if (pal.length) { s = { ...s, pal }; deb = r.debloques; } } else s = deja;
+  if (!deja) { const r = E.suivreDeblocage(S.profil.debloques, s, RE(), !!E.gardes([...S.seances, s], D, s.d).epaule), av = S.profil.debloques || {}; info = r.info; const pal = Object.keys(r.debloques).filter((x) => r.debloques[x] !== av[x]).map((x) => ({ x, av: av[x], ap: r.debloques[x] })); if (pal.length) { s = { ...s, pal }; deb = r.debloques; } } else s = deja;
   const A = E.nouveauxArrets(s), pal = deb || Object.fromEntries((s.pal || []).map((p) => [p.x, p.ap])); await mettre('seances', s);
   if (Object.keys(pal).length || Object.keys(A).length) await ecrireProfil({ ...S.profil, ...(Object.keys(pal).length ? { debloques: { ...(S.profil.debloques || {}), ...pal } } : {}), ...(Object.keys(A).length ? { arrets: { ...(S.profil.arrets || {}), ...A } } : {}) });
   await changerSemaine((W) => doser(W, s), s.d); if (Object.keys(A).length) await changerSemaine(() => {}); return info;
