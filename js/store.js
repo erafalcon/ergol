@@ -132,12 +132,16 @@ export async function replanifier() {
 export const typeDu = (d) => E.typeJour(d, semaine(d) || (d >= lundi(cle()) ? E.planifier(S.profil, lundi(d), D) : null), S.seances, jourDe(d)?.type);
 // Glucides de la semaine : le type de chaque journée déplace l'énergie. Une journée est fixée au premier repas noté.
 export function glucidesDe(d = cle()) { const l = lundi(d), c = mesCibles(); if (fixe()) return Object.fromEntries(jours(l, plus(l, 6)).map((k) => [k, c.glu])); return N.glucidesSemaine(c, jours(l, plus(l, 6)).map((k) => ({ d: k, type: typeDu(k), fige: jourDe(k)?.glu ?? null, moy: jourDe(k)?.moy })), RN()); }
+// ci : les cinq cibles de la journée, pour que le pourcentage d'hier se lise avec la cible d'hier.
+const cinq = (d) => { const c = mesCibles(); if (c.sans) return {}; const f = N.cibleJour(c, glucidesDe(d)[d], fixe()); return { ci: [f.kcal, f.prot, f.glu, f.lip, (S.profil.manuel?.fib ? c.fib : fibresDe(d)) ?? null] }; };
 const cibles = (d) => { const c = mesCibles(), fb = c.sans ? null : fibresDe(d); return { pm: c.protMin || 0, pr: c.prise || 0, ...(fb == null ? {} : { fb }) }; };
-export const figer = (d) => ecrireJour(d, { type: typeDu(d), glu: glucidesDe(d)[d], moy: mesCibles().glu, ...cibles(d) });
+export const figer = (d) => ecrireJour(d, { type: typeDu(d), glu: glucidesDe(d)[d], moy: mesCibles().glu, ...cibles(d), ...cinq(d) });
+// À chaque ajout : fixe la journée la première fois, puis garde les cibles du moment tant que la journée est en cours.
+export async function suivreCible(d) { const j = jourDe(d); if (j?.glu == null) return figer(d); const c = d === cle() && cinq(d); if (c?.ci && JSON.stringify(c.ci) !== JSON.stringify(j.ci)) await ecrireJour(d, c); }
 // Journées notées avant que les cibles soient gardées avec elles : elles prennent celles d'aujourd'hui, une seule fois, et n'en changent plus.
 async function daterCibles() { const J = new Map(S.jours.map((j) => [j.id, j])), l = [...new Set(S.entrees.map((e) => e.d))].filter((d) => J.get(d)?.pm == null); if (l.length && !mesCibles().sans) await mettre('jours', l.map((d) => ({ ...(J.get(d) || { id: d }), ...cibles(d) }))).catch(() => {}); }
-export async function degeler(d) { if (d === cle() && jourDe(d)?.glu != null && !S.entrees.some((e) => e.d === d)) { const { type, glu, moy, pm, pr, fb } = jourDe(d); gel = { ids: otes, j: { id: d, type, glu, moy, ...(pm == null ? {} : { pm }), ...(pr == null ? {} : { pr }), ...(fb == null ? {} : { fb }) } }; await ecrireJour(d, { type: undefined, glu: undefined, moy: undefined, pm: undefined, pr: undefined, fb: undefined }); } }
-export const cibleDu = (d) => { const c = mesCibles(), f = N.cibleJour(c, glucidesDe(d)[d], fixe()); return { ...f, type: typeDu(d) }; };
+export async function degeler(d) { if (d === cle() && jourDe(d)?.glu != null && !S.entrees.some((e) => e.d === d)) { const { type, glu, moy, pm, pr, fb, ci } = jourDe(d); gel = { ids: otes, j: { id: d, type, glu, moy, ...(pm == null ? {} : { pm }), ...(pr == null ? {} : { pr }), ...(fb == null ? {} : { fb }), ...(ci ? { ci } : {}) } }; await ecrireJour(d, { type: undefined, glu: undefined, moy: undefined, pm: undefined, pr: undefined, fb: undefined, ci: undefined }); } }
+export const cibleDu = (d) => { const c = mesCibles(), f = N.cibleJour(c, glucidesDe(d)[d], fixe()), ci = d < cle() && !c.sans && jourDe(d)?.ci; if (ci) Object.assign(f, { kcal: ci[0], prot: ci[1], glu: ci[2], lip: ci[3], fib: ci[4] }); return { ...f, type: typeDu(d) }; };
 const fixe = () => S.profil.manuel?.glu != null && !mesCibles().sans;
 // Écart de la semaine avec le total prévu, en kcal. Nul tant qu'aucune journée fixée n'a changé la donne.
 export const ecartDe = (d = cle()) => { const l = lundi(d); return fixe() ? 0 : N.ecartSemaine(mesCibles(), jours(l, plus(l, 6)).map((k) => ({ d: k, fige: jourDe(k)?.glu ?? null, moy: jourDe(k)?.moy })), glucidesDe(d)); };

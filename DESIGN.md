@@ -47,6 +47,15 @@ La fiche se lit debout, à un mètre, les mains prises. Étapes en 19 px, numér
 - `.etat-al` : « Cru » et « Sec » en blanc plein, « Cuit » en gris. Lu dans le nom officiel par `etatAliment()`.
 - `.ajust` : état de l'ajustement automatique. Carré bleu plein : actif. Carré vide et cadre : arrêté, avec le bouton pour relancer.
 
+## Quantité, version et pour cent
+- `js/unites.js` : règles pures (`UNITES`, `densite`, `parUnite`, `ecrireQte`). `js/ecrans/quantite.js` : la seule brique de saisie d'une quantité. `new Quantite({ id, n, por, g, u, q })`, `html()`, `brancher(el, surMaj)`, `toucher(bouton)`; `demanderQuantite()` en fait une petite feuille. Ne pas redemander un poids d'aliment avec `demander()`.
+- Une entrée : `g` en grammes, puis `u` et `q` si l'unité n'est pas le gramme. `reglages.unites` et `reglages.densites` (grammes par ml) sont rangés par aliment d'origine.
+- `aliment(id)`, `prefere(id)` et `version(id)` sont dans `js/app.js`. Une version : `id: 'ver:<origine>'`, `de: '<origine>'`; `completerAliment()` lui rend les portions et les noms de l'original.
+- `.etat-al.toi` : « Ma version », en contour blanc.
+- Éditeur de valeurs : la même saisie que « Macros », avec `base`, le poids de la portion. Passer de la portion à 100 g convertit; changer le poids garde les chiffres.
+- `pourcent(total, cible)` dans `js/vues.js`. Colonnes : « 83 → 96 % », départ en gris, arrivée en gras. La flèche et le gras portent le sens, pas la couleur. À grande police, les deux chiffres passent sur deux lignes.
+- La feuille de portion montre tout le pavé au-dessus du bouton, même à 360 × 780. Une ligne de plus se paie en hauteur de touches, jamais sous 44 px.
+
 ## Composants et états
 - `.b` action principale, `.b2` secondaire, `.lien` tertiaire. États : pressé (voir « Réaction au doigt »), focus (cadre intérieur), désactivé (gris, sans biseau clair), chargement (barre qui balaie).
 - `.ib` icône seule, 48 px. Icônes : grille de 24, trait de 1,5, bouts droits.

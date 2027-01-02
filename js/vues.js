@@ -5,6 +5,10 @@ import { plus, ecart, dire } from './dates.js';
 import { ligne, buts, arrivee, maintien } from './poids.js';
 import { net } from './calc.js';
 
+/* ---------- Part de la cible, en pour cent ----------
+   Jamais 100 tant que la cible n'est pas atteinte, jamais moins de 100 une fois qu'elle l'est, jamais plafonnée. Sans cible : rien. */
+export const pourcent = (s, c) => { if (!(c > 0) || !(s >= 0)) return null; const p = Math.round((s / c) * 100); return net(s - c) < 0 ? Math.min(99, p) : Math.max(100, p); };
+
 /* ---------- Macros : cinq colonnes graduées, une même ligne de cible ----------
    Une graduation vaut un dixième de la cible, la colonne pleine en vaut 125 %. Plein : ce qui est noté. Hachuré : ce qu'on est en train d'entrer.
    const v = new Macros(hote, { petit, id, jour }); v.maj({ tot, plus, cible }); v.fondre(). maj() ne touche qu'à des textes et des transformations.
@@ -13,8 +17,8 @@ export const MAC = [['kcal', 'Énergie', 'Én.'], ['prot', 'Protéines', 'Prot.'
 export class Macros {
   constructor(hote, { petit = false, id = null, jour = '' } = {}) {
     this.id = id; this.jour = jour; this.petit = petit; this.tot = [0, 0, 0, 0, 0]; this.plus = [0, 0, 0, 0, 0]; this.cible = [];
-    hote.innerHTML = `<div class="mv ${petit ? 'petit' : ''}" role="group" aria-label="Macros de la journée"><i class="mv-cible" aria-hidden="true"></i>${MAC.map(([k, n, c]) => `<div class="mv-c mv-${k}"><span class="mv-t" aria-hidden="true"><i class="mv-p"></i><i class="mv-n"></i></span><span class="mv-nom">${petit ? c : n}</span><b></b><small></small>${petit ? '' : '<em></em>'}</div>`).join('')}</div>`;
-    this.el = hote.firstElementChild; this.col = [...this.el.querySelectorAll('.mv-c')].map((c) => ({ c, n: c.querySelector('.mv-n'), p: c.querySelector('.mv-p'), b: c.querySelector('b'), s: c.querySelector('small'), r: c.querySelector('em') }));
+    hote.innerHTML = `<div class="mv ${petit ? 'petit' : ''}" role="group" aria-label="Macros de la journée"><i class="mv-cible" aria-hidden="true"></i>${MAC.map(([k, n, c]) => `<div class="mv-c mv-${k}"><span class="mv-t" aria-hidden="true"><i class="mv-p"></i><i class="mv-n"></i></span><span class="mv-nom">${petit ? c : n}</span><b></b><span class="mv-pc"><i class="mv-av"></i><strong class="mv-ap"></strong></span><small></small>${petit ? '' : '<em></em>'}</div>`).join('')}</div>`;
+    this.el = hote.firstElementChild; this.col = [...this.el.querySelectorAll('.mv-c')].map((c) => ({ c, n: c.querySelector('.mv-n'), p: c.querySelector('.mv-p'), b: c.querySelector('b'), s: c.querySelector('small'), r: c.querySelector('em'), av: c.querySelector('.mv-av'), pc: c.querySelector('.mv-ap') }));
   }
   maj({ tot = this.tot, plus: aj = this.plus, cible = this.cible } = {}) {
     // Redessiné avec l'écran : la colonne repart de sa dernière hauteur au lieu de zéro.
@@ -26,9 +30,10 @@ export class Macros {
   #poser(tot, aj, cible) {
     this.col.forEach((q, i) => {
       const c = cible[i], t = tot[i] || 0, a = aj[i] || 0, s = net(t + a), h = (x) => (c > 0 ? borne(x / c / PLEIN) : 0), T = (el, x) => { const v = `translate3d(0,${((1 - x) * 100).toFixed(2)}%,0)`; if (el.style.transform !== v) el.style.transform = v; }, txt = (el, x) => { if (el && el.textContent !== x) el.textContent = x; }, u = i ? ' g' : '';
-      T(q.n, h(t)); T(q.p, h(s)); q.c.classList.toggle('sans', !(c > 0)); q.c.classList.toggle('ajout', a > 0); const reste = c > 0 ? Math.round(c) - Math.round(s) : null;
-      if (this.petit) { txt(q.b, a > 0 ? `+${nb(a, a < 10 && i ? 1 : 0)}` : nb(s)); txt(q.s, c > 0 ? (a > 0 ? `${nb(s)}/${nb(c)}` : `/${nb(c)}`) : ''); } else { txt(q.b, nb(s)); txt(q.s, c > 0 ? `/ ${nb(c)}${u}` : u.trim()); txt(q.r, reste == null ? '' : reste > 0 ? `reste ${nb(reste)}` : reste === 0 ? 'atteint' : `+${nb(-reste)}`); }
-      q.c.setAttribute('aria-label', `${MAC[i][1]} : ${nb(s)}${i ? ' g' : ' kcal'}${c > 0 ? ` sur ${nb(c)}, ${reste > 0 ? `reste ${nb(reste)}` : `${nb(-reste)} de plus que la cible`}` : ''}`);
+      T(q.n, h(t)); T(q.p, h(s)); q.c.classList.toggle('sans', !(c > 0)); q.c.classList.toggle('ajout', a > 0); const reste = c > 0 ? Math.round(c) - Math.round(s) : null, pa = pourcent(t, c), pb = pourcent(s, c), presque = reste === 0 && pb < 100;
+      txt(q.pc, pb == null ? '' : `${nb(pb)}\u00a0%`); txt(q.av, pb != null && a > 0 ? `${nb(pa)}\u00a0→` : '');
+      if (this.petit) { txt(q.b, a > 0 ? `+${nb(a, a < 10 && i ? 1 : 0)}` : nb(s)); txt(q.s, c > 0 ? (a > 0 ? `${nb(s)}/${nb(c)}` : `/${nb(c)}`) : ''); } else { txt(q.b, nb(s)); txt(q.s, c > 0 ? `/ ${nb(c)}${u}` : u.trim()); txt(q.r, reste == null ? '' : reste > 0 ? `reste ${nb(reste)}` : presque ? 'reste < 1' : reste === 0 ? 'atteint' : `+${nb(-reste)}`); }
+      q.c.setAttribute('aria-label', `${MAC[i][1]} : ${nb(s)}${i ? ' g' : ' kcal'}${c > 0 ? ` sur ${nb(c)}, ${a > 0 ? `de ${nb(pa)} à ` : ''}${nb(pb)} % de la cible, ${presque ? 'reste moins de 1' : reste > 0 ? `reste ${nb(reste)}` : `${nb(-reste)} de plus que la cible`}` : ''}`);
     });
   }
 }

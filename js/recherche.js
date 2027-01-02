@@ -30,5 +30,8 @@ export function chercher(q, perso = [], max = 40) {
     }
     if (s > 0) res.push([s + (x.a.courant ? 14 : 0) + (x.a.id.startsWith('fcen') ? 0 : 16) - Math.min(8, x.l / 14) - (RARE.test(x.mn.join(' ')) && !RARE.test(t.join(' ')) ? 9 : 0) - (x.a.etat === 'sec' && x.a.grp !== 8 && !SEC.test(t.join(' ')) && !CRU.test(t.join(' ')) ? 24 : 0), x.a]); // « riz » : le riz cuit d'abord. Noter du cuit sur la fiche sèche triplerait les calories. Le gruau, lui, se mesure sec
   }
-  return res.sort((a, b) => b[0] - a[0]).slice(0, max).map((r) => r[1]);
+  const L = res.sort((a, b) => b[0] - a[0]).map((r) => r[1]);
+  // La version de la personne sort toujours avant l'original.
+  for (const v of L.filter((a) => a.de)) { const i = L.findIndex((a) => a.id === v.de), j = L.indexOf(v); if (i >= 0 && i < j) { L.splice(j, 1); L.splice(i, 0, v); } }
+  return L.slice(0, max);
 }

@@ -17,4 +17,12 @@ export async function gagner(f, { muet, sobre } = {}) {
 }
 export const REPAS = { dej: 'Déjeuner', din: 'Dîner', sou: 'Souper', col: 'Collation' };
 export const repasDuMoment = (h = new Date().getHours()) => (h < 11 ? 'dej' : h < 15 ? 'din' : h >= 17 && h < 21 ? 'sou' : 'col');
-export const aliment = (id) => S.aliments.find((a) => a.id === id) || D.aliment?.get(id);
+/* ---------- Aliments ----------
+   « ver:fcen:842 » est la version de la personne pour « fcen:842 ». L'original reste dans la table. Une seule version par aliment. */
+export const origine = (id) => String(id || '').replace(/^ver:/, ''), version = (id) => S.aliments.find((a) => a.id === `ver:${origine(id)}`) || null;
+// Une version reprend de l'original ce qu'elle ne change pas : portions, état cru ou cuit, noms pour la recherche.
+export const completerAliment = (a) => { if (!a?.de) return a; const o = S.aliments.find((x) => x.id === a.de) || D.aliment?.get(a.de); return o ? { ...o, courant: false, ...a, off: o.off || o.n, alias: `${o.n} ${o.alias || ''}`, por: [...(a.por || []), ...(o.por || [])] } : a; };
+// Un repas noté avec une version effacée depuis retrouve l'original.
+export const aliment = (id) => { const a = S.aliments.find((x) => x.id === id); return a ? completerAliment(a) : D.aliment?.get(id) || (origine(id) !== id ? aliment(origine(id)) : undefined); };
+// Ce que la personne verra d'abord : sa version si elle existe.
+export const prefere = (id) => aliment(version(id)?.id || id);

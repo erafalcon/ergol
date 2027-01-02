@@ -160,6 +160,24 @@ Série en plus du côté faible et médaille « Des deux côtés » (il faudrait
 | Recettes composées et calculées, mais jamais cuisinées | Temps, sel et texture restent à confirmer aux fourneaux | |
 | Poisson à 70 °C | Affiche de Santé Canada. Un guide pour les 60 ans et plus dit 74 °C. Lu par extraits | 74 °C |
 
+## Unités, valeurs modifiées et part de la cible
+
+| Choix | Raison | Autre option |
+|---|---|---|
+| g, oz, tsp, tbsp, ml et tasse. oz est toujours un poids (28,35 g), et l'écran le dit | Les mots du propriétaire. Une once liquide vaut environ 30 ml : les confondre fausse les aliments légers | Deux onces différentes |
+| tsp 5 ml, tbsp 15 ml, tasse 250 ml | Mesures canadiennes | Tasse américaine de 237 ml |
+| Un volume se convertit avec les portions en ml de l'aliment. Si elles se contredisent (râpé, en dés, fondu) ou manquent, l'app demande une fois combien pèse la mesure | Rien n'est deviné | Densité moyenne par famille |
+| Le journal garde des grammes, plus l'unité et la quantité choisies. Changer d'unité ne touche pas aux grammes | Aucun écart après plusieurs changements | Recalculer à chaque fois |
+| Changer plus tard le poids d'une cuillère ne modifie pas les repas déjà notés | Le passé ne bouge pas | |
+| Une seule version par aliment, à côté de l'original (`ver:` et son identifiant). Elle passe avant lui dans la recherche, les récents et les favoris | Retrouver l'original reste possible, et « Revenir aux valeurs d'origine » suffit | Modifier l'original |
+| Un aliment créé par la personne se modifie sur place | C'est déjà le sien | En faire une version |
+| Depuis un repas noté, la correction vaut pour ce repas. « Garder aussi pour les prochaines fois » est éteint au départ | Aucun changement caché | Allumé au départ |
+| Écart entre énergie et macros : un avertissement. Macros plus lourdes que l'aliment, ou plus de 9,5 kcal par gramme : refusé | Le premier arrive avec l'alcool et les fibres. Le second est impossible | |
+| Recettes et repas modèles gardent les valeurs d'origine, même si un de leurs aliments a une version | Leurs macros sont vérifiées par test | Suivre la version |
+| Le pour cent reste à 99 tant que la cible n'est pas atteinte, et n'est jamais plafonné | Un 100 affiché trop tôt serait faux | Arrondi ordinaire |
+| Sans cible (fibres au début, règle de santé) ou en mode sans calories : aucun pour cent | Un pour cent de rien trompe | 0 % |
+| Chaque journée garde ses cinq cibles au dernier ajout fait ce jour-là. Les journées d'avant ergol-12 prennent la cible du profil et leurs glucides d'alors | Hier se lit avec la cible d'hier | Cible d'aujourd'hui partout |
+
 ## Copie dans Google Drive
 
 | Choix | Raison | Autre option |

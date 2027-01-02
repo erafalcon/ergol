@@ -5,7 +5,7 @@ import { e, ic, bouton, nb, feuille, avis, unefois, $, $$ } from '../ui.js';
 import { cle } from '../dates.js';
 import { retour, calme } from '../fx.js';
 import { ajouter } from './manger.js';
-import { suiviDirect, instant, fermerTout } from './macros.js';
+import { suiviDirect, instant, fermerTout, modifierMacros } from './macros.js';
 
 const ALL = { ble: 'blé', lait: 'lait', oeufs: 'œufs', poisson: 'poisson', sesame: 'sésame', soya: 'soya', noix: 'noix', arachides: 'arachides', crustaces: 'crustacés', moutarde: 'moutarde', sulfites: 'sulfites' }, mots = (l) => l.map((a) => ALL[a] || a).join(', ');
 export const allergenes = (m) => [m.allergenes.length && `Contient : ${mots(m.allergenes)}`, m.peut?.length && `Peut contenir : ${mots(m.peut)}`].filter(Boolean).join('. ');
@@ -14,6 +14,7 @@ export const PARTS = [[0.5, '½'], [1, '1'], [1.25, '1 ¼'], [1.5, '1 ½'], [2, 
 export const enPortions = (g) => { const p = g / 100; return `${PARTS.find(([v]) => v === p)?.[1] || nb(p, 2)} portion${p >= 2 ? 's' : ''}`; };
 export const duree = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
 export const estRecette = (id) => /^rec:/.test(id || ''), recette = (id) => D.recettes.find((r) => r.id === String(id).replace(/^rec:/, ''));
+export const commeAliment = (id) => { const rc = estRecette(id) && recette(id); return rc ? { id: `rec:${rc.id}`, n: rc.nom, p: rc.t, tot: 1 } : undefined; };
 export const entreeRecette = (rc, part, r, d) => ({ id: uid(), d, t: instant(d, r), r, f: `rec:${rc.id}`, n: rc.nom, g: Math.round(part * 100), p: rc.t, tot: 1 });
 // Un nombre ne quitte jamais son unité au bout d'une ligne.
 const tx = (s) => e(s).replace(/([\d½¼¾]) (?=\S)/g, '$1\u00a0');
@@ -49,7 +50,7 @@ export function ouvrirRecette(id, o = {}) {
   const t = x?.p || rc.t, kc = () => (t[0] || 0) * part, lib = () => (x ? 'Enregistrer' : sc ? `Ajouter ${enPortions(part * 100)}` : `Ajouter ${nb(kc())} kcal`), choix = PARTS.some(([v]) => v === p0) ? PARTS : [...PARTS, [p0, nb(p0, 2)]].sort((a, b) => a[0] - b[0]);
   const f = feuille(() => `<p class="rc-quand">${e(rc.quand)}</p><div class="trio rc-meta"><div><span>Temps</span><b>${duree(rc.min)}</b></div><div><span>Travail</span><b>${duree(rc.actif)}</b></div><div><span>Donne</span><b>${rc.portions}<small> portion${rc.portions > 1 ? 's' : ''}</small></b></div></div>
   <div class="rc-nav" role="group" aria-label="Aller à">${[['part', 'Ta portion'], ['ing', 'Ingrédients'], ['et', 'Étapes']].map(([k, n]) => `<button data-vers="${k}">${n}</button>`).join('')}</div>
-  <section class="rc-part" data-ici="part"><h3>Ta portion${rc.part ? `<span>1 portion : ${e(rc.part)}</span>` : rc.portions > 1 ? `<span>1 portion : 1/${rc.portions} du plat</span>` : ''}</h3><div class="puces">${choix.map(([v, n]) => `<button class="puce ${v === part ? 'actif' : ''}" data-part="${v}" aria-pressed="${v === part}" aria-label="${n} portion${v >= 2 ? 's' : ''}">${n}</button>`).join('')}</div><div class="mv-hote"></div>${!sc && rc.noteKcal ? `<p class="texte petit">${e(rc.noteKcal)}</p>` : ''}</section>
+  <section class="rc-part" data-ici="part"><h3>Ta portion${rc.part ? `<span>1 portion : ${e(rc.part)}</span>` : rc.portions > 1 ? `<span>1 portion : 1/${rc.portions} du plat</span>` : ''}</h3><div class="puces">${choix.map(([v, n]) => `<button class="puce ${v === part ? 'actif' : ''}" data-part="${v}" aria-pressed="${v === part}" aria-label="${n} portion${v >= 2 ? 's' : ''}">${n}</button>`).join('')}</div><div class="mv-hote"></div>${!sc && x ? `<button class="lien modif" data-corriger>${ic('crayon', 20)}Corriger les valeurs de ce repas</button>` : ''}${!sc && rc.noteKcal ? `<p class="texte petit">${e(rc.noteKcal)}</p>` : ''}</section>
   <section data-ici="ing"><h3>Ingrédients<span>${rc.portions > 1 ? `pour ${rc.portions} portions` : 'pour 1 portion'}</span></h3><ul class="rc-ing">${rc.ingredients.map(([, g, q, n]) => `<li><b>${nb(g)} g</b><span>${e(n[0].toUpperCase() + n.slice(1))}<small>${tx(q)}</small></span></li>`).join('')}</ul></section>
   <section data-ici="et"><h3>Étapes<span class="rc-veille"></span></h3><ol class="rc-et">${rc.etapes.map((q, i) => `<li><button data-etape="${i}" role="checkbox" aria-checked="${ok.has(i)}"><i>${ok.has(i) ? ic('ok', 26) : i + 1}</i><span>${tx(q)}</span></button></li>`).join('')}</ol></section>
   <section class="rc-truc"><h3>Le truc</h3><p>${tx(rc.truc)}</p></section>
@@ -63,6 +64,7 @@ export function ouvrirRecette(id, o = {}) {
     else if (q.vers) { retour('touche'); $(`[data-ici=${q.vers}]`, f.el).scrollIntoView({ block: 'start', behavior: calme() ? 'auto' : 'smooth' }); }
     else if (q.etape) { const i = +q.etape, on = !ok.has(i); on ? ok.add(i) : ok.delete(i); retour(on ? 'cran' : 'touche'); b.setAttribute('aria-checked', on); $('i', b).innerHTML = on ? ic('ok', 26) : i + 1; }
     else if ('sup' in q) { await garde(ev, async () => { await oter('entrees', x.id); f.fermer(); await degeler(x.d); retour('retire'); app.maj(); avis(`${x.n} : retiré`, { action: 'Annuler', faire: async () => { await mettre('entrees', x); app.maj(); } }); }); }
+    else if ('corriger' in q) { retour('touche'); const y = await modifierMacros({ ...x, g: Math.round(part * 100) }); if (y === true) f.fermer(); else if (y === 'sup') $('[data-sup]', f.el).click(); }
     else if (q.a === 'rc-ok') { ev.stopPropagation(); await garde(ev, async () => { S1.fondre(); if (x) { await gagner(() => mettre('entrees', { ...x, g: Math.round(part * 100) })); retour('valide'); app.maj(); f.fermer(); } else { await ajouter([entreeRecette(rc, part, r, d)]); ok.clear(); fermerTout(); } }); }
   });
   return f;
